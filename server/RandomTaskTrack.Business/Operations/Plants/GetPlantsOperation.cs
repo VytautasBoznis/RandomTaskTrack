@@ -14,9 +14,8 @@ namespace RandomTaskTrack.Business.Operations.Plants;
 
 /// <summary>
 /// The whole tab in one round trip: every plant, its care schedule and the
-/// tasks that schedule has on the board. Three queries rather than three per
-/// plant — the tasks and recurrences are fetched for all of them at once and
-/// grouped here.
+/// tasks that schedule has on the board. One query per kind of thing rather than
+/// one per plant — each is fetched for all of them at once and grouped here.
 /// </summary>
 public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsResponse>
 {
@@ -46,10 +45,12 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
         List<TaskListItemDto> tasks = await _plantsRepository.GetPendingTasksAsync(ids, unitOfWork);
         List<RecurrenceListItemDto> recurrences = await _plantsRepository.GetCareRecurrencesAsync(ids, unitOfWork);
         List<PlantPhotoDto> photos = await _plantsRepository.GetPhotosAsync(ids, unitOfWork);
+        List<PlantHealthCheck> healthChecks = await _plantsRepository.GetHealthChecksAsync(ids, unitOfWork);
 
         var tasksByPlant = Group(tasks, task => PlantMapper.PlantIdOf(task.Data));
         var recurrencesByPlant = Group(recurrences, recurrence => PlantMapper.PlantIdOf(recurrence.Data));
         var photosByPlant = Group(photos, photo => photo.PlantId);
+        var healthChecksByPlant = Group(healthChecks, check => check.PlantId);
 
         return new GetPlantsResponse
         {
@@ -58,7 +59,8 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
                     plant,
                     tasksByPlant.GetValueOrDefault(plant.Id) ?? new List<TaskListItemDto>(),
                     recurrencesByPlant.GetValueOrDefault(plant.Id) ?? new List<RecurrenceListItemDto>(),
-                    photosByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantPhotoDto>()))
+                    photosByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantPhotoDto>(),
+                    healthChecksByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantHealthCheck>()))
                 .ToList()
         };
     }

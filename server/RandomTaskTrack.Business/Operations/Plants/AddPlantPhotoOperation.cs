@@ -2,14 +2,12 @@ using FluentValidation;
 using Microsoft.Extensions.Logging;
 using RandomTaskTrack.Business.Base;
 using RandomTaskTrack.Business.Plants;
-using RandomTaskTrack.Data.Models.Ai;
 using RandomTaskTrack.Data.Models.Constants;
 using RandomTaskTrack.Data.Models.Exceptions;
 using RandomTaskTrack.Data.Models.Plants;
 using RandomTaskTrack.Data.Request.Plants;
 using RandomTaskTrack.Data.Response.Plants;
 using RandomTaskTrack.Interfaces.Base;
-using RandomTaskTrack.Interfaces.Plants;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
 using RandomTaskTrack.Interfaces.Services;
 
@@ -19,15 +17,13 @@ namespace RandomTaskTrack.Business.Operations.Plants;
 /// Adds a photo, which is how a stage gets recorded — the two are one act, so
 /// there is no separate "mark a stage" anywhere.
 ///
-/// The AI is asked what the photo shows, and its answer fills in the stage and
-/// the note. That is best-effort: a photo is worth keeping whether or not
-/// anything could be said about it, so a failed read comes back on the response
-/// rather than losing the upload.
+/// Saves and nothing more. What the photo shows is asked afterwards, as a job
+/// (see ReadPlantPhotoOperation): it is worth keeping whether or not anything
+/// could be said about it.
 /// </summary>
 public class AddPlantPhotoOperation : BaseOperation<AddPlantPhotoRequest, AddPlantPhotoResponse>
 {
     private readonly IPlantsRepository _plantsRepository;
-    private readonly IPlantResearcher _researcher;
     private readonly IClock _clock;
 
     public AddPlantPhotoOperation(
@@ -36,15 +32,12 @@ public class AddPlantPhotoOperation : BaseOperation<AddPlantPhotoRequest, AddPla
         IUnitOfWorkFactory unitOfWorkFactory,
         OperationFactory operationFactory,
         IPlantsRepository plantsRepository,
-        IPlantResearcher researcher,
         IClock clock) : base(logger, unitOfWorkFactory, operationFactory, validator)
     {
         _plantsRepository = plantsRepository;
-        _researcher = researcher;
         _clock = clock;
     }
 
-    /// <summary>Two statements around a network call. See CreatePlantOperation.</summary>
     protected override bool RequiresTransaction => false;
 
     protected override async Task<AddPlantPhotoResponse> Execute(AddPlantPhotoRequest request, IUnitOfWork unitOfWork)
@@ -79,35 +72,10 @@ public class AddPlantPhotoOperation : BaseOperation<AddPlantPhotoRequest, AddPla
 
         await _plantsRepository.AddPhotoAsync(photo, unitOfWork);
 
-        string? readError = null;
-
-        // A hand-typed stage is the user telling us what it is, so there is
-        // nothing to ask. Only an unlabelled photo goes to the model.
-        if (request.Stage is null)
-        {
-            try
-            {
-                var image = new AiImage { Base64 = request.ImageBase64, MediaType = request.MediaType };
-                PlantStageRead read = await _researcher.ReadStageAsync(plant, image, CancellationToken.None);
-
-                await _plantsRepository.SavePhotoReadAsync(
-                    photo.Id,
-                    read.Stage,
-                    string.IsNullOrWhiteSpace(request.Note) ? read.Note : request.Note!,
-                    unitOfWork);
-            }
-            catch (AiProviderException ex)
-            {
-                _logger.LogWarning(ex, "Stage read failed for plant {PlantId}; the photo is kept unlabelled", plant.Id);
-
-                readError = ex.Message;
-            }
-        }
-
         return new AddPlantPhotoResponse
         {
             Plant = await PlantLoader.LoadAsync(plant.Id, _plantsRepository, unitOfWork),
-            ReadError = readError
+            PhotoId = photo.Id
         };
     }
 }

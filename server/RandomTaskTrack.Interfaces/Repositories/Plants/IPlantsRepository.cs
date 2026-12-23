@@ -40,10 +40,37 @@ public interface IPlantsRepository
 
     Task<bool> DeletePhotoAsync(Guid photoId, IUnitOfWork unitOfWork);
 
+    // ── The health log ───────────────────────────────────────────────────────
+
+    /// <summary>Newest first, with the ids of each one's photos.</summary>
+    Task<List<PlantHealthCheck>> GetHealthChecksAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork);
+
+    Task<PlantHealthCheck?> GetHealthCheckAsync(Guid checkId, IUnitOfWork unitOfWork);
+
+    /// <summary>With the bytes, for showing them to the AI.</summary>
+    Task<List<PlantPhoto>> GetHealthPhotosAsync(Guid checkId, IUnitOfWork unitOfWork);
+
+    Task AddHealthCheckAsync(PlantHealthCheck check, IUnitOfWork unitOfWork);
+
+    /// <summary>Writes back a finished diagnosis, and its verdict with it.</summary>
+    Task SaveHealthAnalysisAsync(PlantHealthCheck check, IUnitOfWork unitOfWork);
+
+    /// <summary>
+    /// Claims the check's treatment plan. False when it was already on the
+    /// board, which is what makes a double press harmless.
+    /// </summary>
+    Task<bool> MarkHealthCheckPlannedAsync(Guid checkId, IUnitOfWork unitOfWork);
+
+    Task<bool> DeleteHealthCheckAsync(Guid checkId, IUnitOfWork unitOfWork);
+
     // ── The task-engine side, joined on data->>'plantId' ─────────────────────
 
     /// <summary>Pending tasks for the given plants, soonest first.</summary>
     Task<List<TaskListItemDto>> GetPendingTasksAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork);
+
+    /// <summary>What was actually done or skipped since then, newest first —
+    /// the first thing a diagnosis wants to know is when it was last watered.</summary>
+    Task<List<TaskListItemDto>> GetRecentCareAsync(Guid plantId, DateTime since, IUnitOfWork unitOfWork);
 
     /// <summary>Care schedules for the given plants, paused ones included —
     /// hiding a paused schedule would leave no way to bring it back.</summary>

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Models.Ai;
 using RandomTaskTrack.Data.Models.Constants;
 using RandomTaskTrack.Data.Models.Enums;
@@ -34,8 +35,23 @@ public class AiPlantResearcher : IPlantResearcher
     /// JSON alone gets spent before the JSON starts.</summary>
     private const int MaxTokens = 6000;
 
-    /// <summary>A stage read is two fields. It does not need room to ramble.</summary>
-    private const int StageMaxTokens = 500;
+    /// <summary>A stage read is two fields, but the thinking in front of them
+    /// comes out of the same ceiling. At 500 it was spent before the answer
+    /// began, and the photo stayed unlabelled.</summary>
+    private const int StageMaxTokens = 6000;
+
+    /// <summary>The same ceiling a learning plan gets. Weighing several photos
+    /// against a care history is the most thinking anything here asks for.</summary>
+    private const int DiagnosisMaxTokens = 16000;
+
+    /// <summary>Enough for a course of three sprays with checks in between.</summary>
+    private const int MaxTreatmentSteps = 8;
+
+    /// <summary>Matches CreateTreatmentPlanRequestValidator.</summary>
+    private const int MaxTreatmentDays = 365;
+
+    /// <summary>Checks sent as history. Beyond that it is a different problem.</summary>
+    private const int MaxHistory = 8;
 
     /// <summary>Watering weekly through repotting yearly covers everything a
     /// houseplant needs; the same bound the request validator applies.</summary>
@@ -160,6 +176,43 @@ public class AiPlantResearcher : IPlantResearcher
         Be specific to what you can actually see. If the photo is too dark or too blurry to judge, say that in `note` and leave `stage` empty rather than guessing.
         """;
 
+    private const string DiagnosisPrompt = """
+        You diagnose what is wrong with someone's plant and tell them how to fix it. They are not a gardener: they noticed something and do not know what it is or what to do.
+
+        You get photos when there are any, what they have noticed, how the plant is looked after, and any earlier checks. Use all of it. Most houseplant trouble is watering, light or roots rather than a pest or a disease, and the care record is often better evidence than the leaf.
+
+        Reply with a single JSON object and nothing else. No prose before or after it, no code fences. Use these keys exactly:
+
+        {
+          "status": "healthy | watch | sick",
+          "diagnosis": "A few words: 'Spider mites', 'Overwatering, early root rot', 'Normal old-leaf drop'.",
+          "confidence": "high | medium | low",
+          "explanation": "What is going on and why it happened, in plain words.",
+          "evidence": "What you can see or were told that points there, and the likeliest alternative if there is one.",
+          "trend": "better | same | worse, compared with the earlier checks. Empty string when there are none.",
+          "toConfirm": "The one or two things to go and look at that would settle it: 'Slide it out of the pot. Firm white roots mean this is wrong, brown mushy ones confirm it.' Empty string when you are sure.",
+          "steps": [
+            {"title": "Move it away from the other plants", "dayOffset": 0, "notes": "Mites walk. Two metres is enough."},
+            {"title": "First neem spray", "dayOffset": 0, "notes": "5 ml neem oil and a drop of washing-up liquid per litre. Undersides too. In the evening."},
+            {"title": "Second neem spray", "dayOffset": 7, "notes": "This one gets what has hatched since."},
+            {"title": "Photograph it again", "dayOffset": 14, "notes": "Same leaf, so the two can be compared."}
+          ],
+          "avoid": ["Feeding it before there is new growth."]
+        }
+
+        Rules:
+
+        - `status`: "sick" needs acting on now, "watch" may turn into something, "healthy" is fine. Something harmless is "healthy", and saying so plainly is a good answer. Do not invent a problem because you were asked for one.
+        - Set `confidence` honestly. Many causes look alike in a photo, and the wrong treatment can kill what the problem would not have. When unsure, make the first steps ones that are safe either way, and use `toConfirm`.
+        - `steps` become dated tasks. `dayOffset` counts days from today. Order them, most urgent first. Each is one thing a person does on one day, with amounts and how to do it in `notes`. Write a repeat as its own step with its own title. When it is not healthy, end with a step to photograph it again. Leave the list empty when there is nothing to do.
+        - Do not repeat a step that is listed as still on the board. If an earlier treatment did not work, say so and change it rather than prescribing it again.
+        - When the regular care is the cause, say which schedule to change and to what.
+        - Prefer what a household has or a garden centre sells. Say so when a treatment is unsafe around pets or children.
+        - Search the web when you do not recognise it, or to check a dose.
+        - If the photos are too dark, blurry or distant to judge, say so, use "low", and say in `toConfirm` what to photograph.
+        - Every text field is one to three short sentences. This is read on a wall tablet, standing up. Metric units, Celsius.
+        """;
+
     private readonly IAiProvider _provider;
     private readonly ILogger<AiPlantResearcher> _logger;
 
@@ -214,6 +267,27 @@ public class AiPlantResearcher : IPlantResearcher
         return read;
     }
 
+    public async Task<PlantHealthResult> DiagnoseAsync(PlantHealthQuestion question, CancellationToken cancellationToken)
+    {
+        List<AiImage> images = [.. question.Images, .. question.EarlierImages];
+
+        var request = new AiRequest
+        {
+            SystemPrompt = DiagnosisPrompt,
+            MaxTokens = DiagnosisMaxTokens,
+            AllowWebSearch = true,
+            Messages = [AiMessage.FromUser(DescribeForDiagnosis(question), images)]
+        };
+
+        AiResponse response = await CompleteAsync(request, cancellationToken);
+
+        return new PlantHealthResult
+        {
+            Analysis = Clean(Parse<PlantHealthAnalysis>(response.Content)),
+            Model = response.Model
+        };
+    }
+
     private async Task<AiResponse> CompleteAsync(AiRequest request, CancellationToken cancellationToken)
     {
         // A provider failure (no key, provider down) is already an
@@ -225,6 +299,20 @@ public class AiPlantResearcher : IPlantResearcher
         {
             throw new AiProviderException(
                 "The lookup declined to answer.",
+                ExceptionCodes.PLANT_RESEARCH_FAILED);
+        }
+
+        // Cut off mid-answer, or before it. Parse would call that an unreadable
+        // shape and suggest asking again, which buys the same thing twice.
+        if (response.StopReason == AiStopReason.MaxTokens)
+        {
+            _logger.LogWarning(
+                "Plant lookup hit its {Ceiling}-token ceiling after {Output} output tokens",
+                request.MaxTokens,
+                response.Usage.OutputTokens);
+
+            throw new AiProviderException(
+                "The answer ran past the length it is allowed.",
                 ExceptionCodes.PLANT_RESEARCH_FAILED);
         }
 
@@ -279,6 +367,105 @@ public class AiPlantResearcher : IPlantResearcher
         return builder.ToString();
     }
 
+    private static string DescribeForDiagnosis(PlantHealthQuestion question)
+    {
+        Plant plant = question.Plant;
+        var builder = new StringBuilder();
+
+        builder.AppendLine($"Today is {question.Check.CheckedOn:yyyy-MM-dd}.");
+        builder.AppendLine($"The plant: {plant.Name}");
+
+        AppendIfAny(builder, "Species", string.Join(", ", new[] { plant.Species, plant.LatinName }.Where(name => !string.IsNullOrWhiteSpace(name))));
+        AppendIfAny(builder, "Where it lives", plant.Location);
+        AppendIfAny(builder, "Had it since", plant.AcquiredOn?.ToString("yyyy-MM-dd"));
+        AppendIfAny(builder, "My notes on it", plant.Notes);
+
+        // The images arrive as one run with no captions, so which is which has
+        // to be said here.
+        builder.AppendLine();
+        builder.AppendLine(question.Images.Count == 0
+            ? "There are no new photos with this."
+            : $"The first {question.Images.Count} photo(s) are how it looks now.");
+
+        if (question.EarlierImages.Count > 0)
+        {
+            builder.AppendLine($"The last {question.EarlierImages.Count} photo(s) are from {question.EarlierOn:yyyy-MM-dd}, for comparison only.");
+        }
+
+        AppendList(builder, "Regular care it is scheduled for:", question.Schedule.Select(recurrence =>
+            $"{recurrence.Title}{(recurrence.IntervalDays is null ? "" : $", every {recurrence.IntervalDays} days")}{(recurrence.IsActive ? "" : " (paused)")}"));
+
+        AppendList(builder, "Care in the last month, newest first:", question.RecentCare.Select(task =>
+            $"{task.CompletedAt:yyyy-MM-dd} {task.Title}: {(task.Status == TaskItemStatus.Skipped ? "skipped" : "done")}"));
+
+        AppendList(builder, "Still on the board, not done yet:", question.Pending.Select(task =>
+            $"{task.DueOn:yyyy-MM-dd} {task.Title}"));
+
+        AppendList(builder, "Earlier checks, oldest first:", question.History.TakeLast(MaxHistory).Select(DescribeCheck));
+
+        builder.AppendLine();
+        builder.AppendLine(string.IsNullOrWhiteSpace(question.Check.Comment)
+            ? "What is wrong with it, and what do I do?"
+            : $"What I have noticed: {question.Check.Comment}");
+
+        return builder.ToString();
+    }
+
+    private static string DescribeCheck(PlantHealthCheckDto check)
+    {
+        var parts = new List<string>();
+
+        if (check.Status is not null)
+        {
+            parts.Add(check.Status.Value.ToString().ToLowerInvariant());
+        }
+
+        if (!string.IsNullOrWhiteSpace(check.Comment))
+        {
+            parts.Add($"I said: {check.Comment}");
+        }
+
+        if (check.Analysis is not null)
+        {
+            parts.Add($"you said: {check.Analysis.Diagnosis} ({check.Analysis.Confidence} confidence)");
+
+            if (check.Analysis.Steps.Count > 0)
+            {
+                string steps = string.Join("; ", check.Analysis.Steps.Select(step => $"day {step.DayOffset} {step.Title}"));
+
+                parts.Add($"you suggested{(check.PlannedAt is null ? " (I did not schedule it)" : "")}: {steps}");
+            }
+        }
+
+        return $"{check.CheckedOn:yyyy-MM-dd} {string.Join(". ", parts)}";
+    }
+
+    private static void AppendIfAny(StringBuilder builder, string label, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            builder.AppendLine($"{label}: {value}");
+        }
+    }
+
+    private static void AppendList(StringBuilder builder, string heading, IEnumerable<string> lines)
+    {
+        string[] all = lines.ToArray();
+
+        if (all.Length == 0)
+        {
+            return;
+        }
+
+        builder.AppendLine();
+        builder.AppendLine(heading);
+
+        foreach (string line in all)
+        {
+            builder.AppendLine($"- {line}");
+        }
+    }
+
     private T Parse<T>(string? content) where T : new()
     {
         string json = ExtractJson(content);
@@ -331,6 +518,36 @@ public class AiPlantResearcher : IPlantResearcher
              })
              .Take(MaxCareTasks)
              .ToList();
+
+    /// <summary>
+    /// Same job for a diagnosis, plus the nulls: a model with nothing to say
+    /// under `avoid` sends null about as often as an empty list, and the card
+    /// reads every one of these fields.
+    /// </summary>
+    private static PlantHealthAnalysis Clean(PlantHealthAnalysis analysis) => new()
+    {
+        Status = Tidy(analysis.Status).ToLowerInvariant(),
+        Diagnosis = Tidy(analysis.Diagnosis),
+        Confidence = Tidy(analysis.Confidence).ToLowerInvariant(),
+        Explanation = Tidy(analysis.Explanation),
+        Evidence = Tidy(analysis.Evidence),
+        Trend = Tidy(analysis.Trend).ToLowerInvariant(),
+        ToConfirm = Tidy(analysis.ToConfirm),
+        Steps = (analysis.Steps ?? [])
+            .Where(step => !string.IsNullOrWhiteSpace(step.Title))
+            .Select(step => new PlantTreatmentStep
+            {
+                Title = step.Title.Trim(),
+                DayOffset = Math.Clamp(step.DayOffset, 0, MaxTreatmentDays),
+                Notes = Tidy(step.Notes)
+            })
+            .OrderBy(step => step.DayOffset)
+            .Take(MaxTreatmentSteps)
+            .ToList(),
+        Avoid = (analysis.Avoid ?? []).Where(line => !string.IsNullOrWhiteSpace(line)).ToList()
+    };
+
+    private static string Tidy(string? text) => (text ?? "").Trim();
 
     /// <summary>Same job for the sowing plan, whose steps become dated tasks.</summary>
     private static PlantSowing? CleanSowing(PlantSowing? sowing)

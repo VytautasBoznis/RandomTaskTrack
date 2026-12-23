@@ -14,11 +14,8 @@ using RandomTaskTrack.Interfaces.Repositories.Plants;
 namespace RandomTaskTrack.Business.Operations.Plants;
 
 /// <summary>
-/// Asks again — after a failed lookup, or with a better description once the
-/// thing has flowered and given itself away.
-///
-/// Unlike the create path this reports failure as failure: the user pressed a
-/// button that does exactly one thing, so silently doing nothing would be a lie.
+/// The lookup: right after a plant is added, again after a failed one, or with a
+/// better description once the thing has flowered and given itself away.
 /// </summary>
 public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, ResearchPlantResponse>
 {
@@ -37,7 +34,11 @@ public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, Resear
         _researcher = researcher;
     }
 
-    /// <summary>One UPDATE behind a network call. See CreatePlantOperation.</summary>
+    /// <summary>
+    /// Deliberately not transactional: the write is a single UPDATE, and the
+    /// lookup in front of it takes minutes. A transaction here would be an idle
+    /// one held open for the duration.
+    /// </summary>
     protected override bool RequiresTransaction => false;
 
     protected override async Task<ResearchPlantResponse> Execute(ResearchPlantRequest request, IUnitOfWork unitOfWork)
@@ -75,11 +76,10 @@ public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, Resear
         plant.ResearchedAt = DateTime.UtcNow;
         plant.ResearchModel = research.Model;
 
-        // The lookup only names the species when the user has not. A hand-typed
-        // correction is the better answer by definition — it came from someone
-        // holding the plant.
-        plant.Species = string.IsNullOrWhiteSpace(plant.Species) ? research.Profile.SpeciesCommon : plant.Species;
-        plant.LatinName = string.IsNullOrWhiteSpace(plant.LatinName) ? research.Profile.SpeciesLatin : plant.LatinName;
+        // Only what the lookup would call it: SaveProfileAsync keeps a name that
+        // was typed by hand.
+        plant.Species = research.Profile.SpeciesCommon;
+        plant.LatinName = research.Profile.SpeciesLatin;
 
         await _plantsRepository.SaveProfileAsync(plant, unitOfWork);
 

@@ -305,6 +305,78 @@ export interface PlantProfile {
   sowing: PlantSowing | null;
 }
 
+/** PlantHealthStatus on the server. */
+export type PlantHealthStatus = 1 | 2 | 3;
+
+export const PlantHealthStatuses = { Healthy: 1, Watch: 2, Sick: 3 } as const;
+
+/** One step of a fix, in days from starting it. */
+export interface PlantTreatmentStep {
+  title: string;
+  dayOffset: number;
+  notes: string;
+}
+
+export interface PlantHealthAnalysis {
+  status: string;
+  diagnosis: string;
+  /** "high" | "medium" | "low" — shown when it is not high. */
+  confidence: string;
+  explanation: string;
+  evidence: string;
+  /** "better" | "same" | "worse", empty on the first check. */
+  trend: string;
+  toConfirm: string;
+  steps: PlantTreatmentStep[];
+  avoid: string[];
+}
+
+/** One entry in a plant's health log. */
+export interface PlantHealthCheck {
+  id: string;
+  /** Null when the entry is just a comment. */
+  status: PlantHealthStatus | null;
+  comment: string;
+  /** Null until it has been asked about and answered. */
+  analysis: PlantHealthAnalysis | null;
+  analyzedAt: string | null;
+  analysisModel: string | null;
+  /** When its steps went on the board, which happens once. */
+  plannedAt: string | null;
+  checkedOn: string;
+  createdAt: string;
+  photoIds: string[];
+}
+
+export interface PlantHealthDraft {
+  comment: string | null;
+  status: PlantHealthStatus | null;
+  photos: { imageBase64: string; mediaType: string }[];
+}
+
+/** Mirrors AiJobStatus. */
+export const AiJobStatuses = { Running: 1, Done: 2, Failed: 3 } as const;
+
+/** Mirrors AiJobKinds. */
+export type AiJobKind =
+  | 'plant-lookup'
+  | 'plant-photo'
+  | 'plant-diagnosis'
+  | 'learning-plan'
+  | 'credential-renewal'
+  | 'chat';
+
+/** One question to the AI. It outlives the page that asked it. */
+export interface AiJob {
+  id: string;
+  kind: AiJobKind;
+  /** The plant, photo, health check, goal, credential or conversation. */
+  targetId: string;
+  status: (typeof AiJobStatuses)[keyof typeof AiJobStatuses];
+  result: unknown;
+  error: string | null;
+}
+
 export interface Plant {
   id: string;
   kind: PlantKind;
@@ -326,6 +398,8 @@ export interface Plant {
   recurrences: Recurrence[];
   /** Newest first — the stage history. */
   photos: PlantPhoto[];
+  /** Newest first. Their photos are not among the ones above. */
+  healthChecks: PlantHealthCheck[];
   createdAt: string;
   updatedAt: string;
 }

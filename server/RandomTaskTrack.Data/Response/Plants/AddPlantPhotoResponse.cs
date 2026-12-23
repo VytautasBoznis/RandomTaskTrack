@@ -1,3 +1,4 @@
+using RandomTaskTrack.Data.Dtos.Jobs;
 using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Response.Base;
 
@@ -6,10 +7,11 @@ namespace RandomTaskTrack.Data.Response.Plants;
 public class AddPlantPhotoResponse : BaseResponse
 {
     public PlantDto Plant { get; set; } = new();
+    public Guid PhotoId { get; set; }
 
     /// <summary>
-    /// Set when the photo was stored but the AI read of it did not happen. The
-    /// photo is a stage either way — same bargain the create path makes.
+    /// The AI reading it, unless the stage was given by hand. The photo is
+    /// stored and is a stage either way.
     /// </summary>
-    public string? ReadError { get; set; }
+    public AiJobDto? Job { get; set; }
 }

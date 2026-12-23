@@ -9,6 +9,10 @@ public class PlantPhoto
     public Guid Id { get; set; }
     public Guid PlantId { get; set; }
 
+    /// <summary>Set when it was taken for a health check, which makes it
+    /// evidence rather than a stage.</summary>
+    public Guid? HealthCheckId { get; set; }
+
     /// <summary>The bytes. Loaded only when one photo is being served — the
     /// list queries deliberately leave this column alone.</summary>
     public byte[] Image { get; set; } = Array.Empty<byte>();

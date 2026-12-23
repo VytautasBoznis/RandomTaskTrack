@@ -22,4 +22,7 @@ public interface IPlantResearcher
     /// <param name="what">The plant's name and species, so the answer is about
     /// this plant rather than about whatever the picture resembles.</param>
     Task<PlantStageRead> ReadStageAsync(Plant what, AiImage image, CancellationToken cancellationToken);
+
+    /// <summary>"Something is wrong with it — what, and what do I do?"</summary>
+    Task<PlantHealthResult> DiagnoseAsync(PlantHealthQuestion question, CancellationToken cancellationToken);
 }

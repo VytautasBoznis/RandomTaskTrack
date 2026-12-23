@@ -1,7 +1,7 @@
 import { BellPlus, Pencil, Search, Trash2 } from 'lucide-react';
 import { deleteCredential, remindCredential, researchCredential } from '../api';
 import { countdown, shortDate } from '../format';
-import { useBusy } from '../hooks';
+import { useBusy, useRunningJob } from '../hooks';
 import { confirmFirst } from '../ui/confirm';
 import { RenewalKinds } from '../types';
 import type { HeldCredential, LearningGoal } from '../types';
@@ -22,6 +22,10 @@ export default function CredentialCard({
   fail: (e: unknown) => void;
 }) {
   const { busy, run } = useBusy(fail);
+
+  useRunningJob<{ credential: HeldCredential }>({ 'credential-renewal': 'look' }, (id) => id === credential.id, run, (result) =>
+    onChanged(result.credential),
+  );
 
   const expires = credential.renewalKind === RenewalKinds.Expires;
   const lapsed = expires && (credential.daysUntilExpiry ?? 0) < 0;

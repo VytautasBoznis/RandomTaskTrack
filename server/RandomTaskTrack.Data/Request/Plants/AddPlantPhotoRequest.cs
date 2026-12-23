@@ -3,8 +3,8 @@ using RandomTaskTrack.Data.Request.Base;
 namespace RandomTaskTrack.Data.Request.Plants;
 
 /// <summary>
-/// Adds a photo, which is the same act as recording a stage. The lookup reads
-/// the picture and fills in the stage and the note unless they are given here.
+/// Adds a photo, which is the same act as recording a stage. The AI then
+/// reads the picture and fills in the stage and the note unless they are given here.
 /// </summary>
 public class AddPlantPhotoRequest : AuthenticatedRequest
 {

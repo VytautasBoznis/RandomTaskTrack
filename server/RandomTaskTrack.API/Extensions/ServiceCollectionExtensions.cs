@@ -23,6 +23,7 @@ using RandomTaskTrack.Business.Repositories.Auth;
 using RandomTaskTrack.Business.Repositories.Chat;
 using RandomTaskTrack.Business.Repositories.Domains;
 using RandomTaskTrack.Business.Repositories.Finance;
+using RandomTaskTrack.Business.Repositories.Jobs;
 using RandomTaskTrack.Business.Repositories.Learning;
 using RandomTaskTrack.Business.Repositories.Notes;
 using RandomTaskTrack.Business.Repositories.Plants;
@@ -62,6 +63,7 @@ using RandomTaskTrack.Interfaces.Repositories.Auth;
 using RandomTaskTrack.Interfaces.Repositories.Chat;
 using RandomTaskTrack.Interfaces.Repositories.Domains;
 using RandomTaskTrack.Interfaces.Repositories.Finance;
+using RandomTaskTrack.Interfaces.Repositories.Jobs;
 using RandomTaskTrack.Interfaces.Repositories.Learning;
 using RandomTaskTrack.Interfaces.Repositories.Notes;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
@@ -108,6 +110,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INotesRepository, NotesRepository>();
         services.AddScoped<IFinanceRepository, FinanceRepository>();
         services.AddScoped<IPlantsRepository, PlantsRepository>();
+        services.AddSingleton<IAiJobsRepository, AiJobsRepository>();
         services.AddScoped<ILearningRepository, LearningRepository>();
 
         return services;
@@ -224,6 +227,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAiToolRegistry, AiToolRegistry>();
         services.AddScoped<IAiConversationService, AiConversationService>();
 
+        services.AddSingleton<AiJobRunner>();
+        services.AddHostedService(sp => sp.GetRequiredService<AiJobRunner>());
+
+        // The default is 30 seconds. This is how long AiJobRunner gets to see
+        // running answers through; the pod's grace period has to be longer.
+        services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromMinutes(10));
+
         services.AddSingleton<IAiProvider>(sp =>
         {
             AiOptions options = sp.GetRequiredService<IOptions<AiOptions>>().Value;
@@ -339,9 +349,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<ResearchPlantRequest>, ResearchPlantRequestValidator>();
         services.AddSingleton<IValidator<CreatePlantScheduleRequest>, CreatePlantScheduleRequestValidator>();
         services.AddSingleton<IValidator<AddPlantPhotoRequest>, AddPlantPhotoRequestValidator>();
+        services.AddSingleton<IValidator<ReadPlantPhotoRequest>, ReadPlantPhotoRequestValidator>();
         services.AddSingleton<IValidator<GetPlantPhotoRequest>, GetPlantPhotoRequestValidator>();
         services.AddSingleton<IValidator<DeletePlantPhotoRequest>, DeletePlantPhotoRequestValidator>();
         services.AddSingleton<IValidator<CreateSowingPlanRequest>, CreateSowingPlanRequestValidator>();
+        services.AddSingleton<IValidator<AddPlantHealthCheckRequest>, AddPlantHealthCheckRequestValidator>();
+        services.AddSingleton<IValidator<DiagnosePlantRequest>, DiagnosePlantRequestValidator>();
+        services.AddSingleton<IValidator<CreateTreatmentPlanRequest>, CreateTreatmentPlanRequestValidator>();
+        services.AddSingleton<IValidator<DeletePlantHealthCheckRequest>, DeletePlantHealthCheckRequestValidator>();
 
         // Learning
         services.AddSingleton<IValidator<GetLearningRequest>, GetLearningRequestValidator>();
@@ -458,9 +473,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ResearchPlantOperation>();
         services.AddScoped<CreatePlantScheduleOperation>();
         services.AddScoped<AddPlantPhotoOperation>();
+        services.AddScoped<ReadPlantPhotoOperation>();
         services.AddScoped<GetPlantPhotoOperation>();
         services.AddScoped<DeletePlantPhotoOperation>();
         services.AddScoped<CreateSowingPlanOperation>();
+        services.AddScoped<AddPlantHealthCheckOperation>();
+        services.AddScoped<DiagnosePlantOperation>();
+        services.AddScoped<CreateTreatmentPlanOperation>();
+        services.AddScoped<DeletePlantHealthCheckOperation>();
 
         // Learning
         services.AddScoped<GetLearningOperation>();

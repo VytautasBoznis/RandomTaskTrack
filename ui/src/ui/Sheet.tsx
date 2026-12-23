@@ -76,7 +76,6 @@ export function FormSheet({
   title,
   wide,
   submitLabel = 'Save',
-  busyLabel = 'Saving…',
   disabled = false,
   onSubmit,
   onClose,
@@ -87,7 +86,6 @@ export function FormSheet({
   title: string;
   wide?: boolean;
   submitLabel?: string;
-  busyLabel?: string;
   disabled?: boolean;
   onSubmit: () => Promise<unknown>;
   onClose: () => void;
@@ -125,7 +123,7 @@ export function FormSheet({
           )}
 
           <button type="submit" disabled={busy || disabled}>
-            {busy ? busyLabel : submitLabel}
+            {busy ? 'Saving…' : submitLabel}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
             Cancel

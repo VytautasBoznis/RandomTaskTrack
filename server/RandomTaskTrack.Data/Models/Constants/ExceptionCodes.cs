@@ -25,6 +25,7 @@ public static class ExceptionCodes
 
     public const string PLANT_NOT_FOUND = "PLANT_NOT_FOUND";
     public const string PLANT_RESEARCH_FAILED = "PLANT_RESEARCH_FAILED";
+    public const string PLANT_HEALTH_CHECK_NOT_FOUND = "PLANT_HEALTH_CHECK_NOT_FOUND";
 
     public const string FINANCE_ACCOUNT_NOT_FOUND = "FINANCE_ACCOUNT_NOT_FOUND";
     public const string FINANCE_ACCOUNT_NAME_EXISTS = "FINANCE_ACCOUNT_NAME_EXISTS";
@@ -56,6 +57,9 @@ public static class ExceptionCodes
     public const string AI_PROVIDER_FAILED = "AI_PROVIDER_FAILED";
     public const string AI_PROVIDER_TIMEOUT = "AI_PROVIDER_TIMEOUT";
     public const string AI_TOOL_LIMIT_EXCEEDED = "AI_TOOL_LIMIT_EXCEEDED";
+    public const string AI_JOB_NOT_FOUND = "AI_JOB_NOT_FOUND";
+    public const string AI_JOB_LOST = "AI_JOB_LOST";
+    public const string AI_JOB_RUNNING = "AI_JOB_RUNNING";
 
     public const string VALIDATION_FAILED = "VALIDATION_FAILED";
 }

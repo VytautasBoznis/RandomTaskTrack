@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Pencil, Search, Trash2 } from 'lucide-react';
+import { Camera, Pencil, Search, Stethoscope, Trash2 } from 'lucide-react';
 import {
   addPlantPhoto,
   completeTask,
@@ -8,13 +8,16 @@ import {
   deletePlant,
   deletePlantPhoto,
   deleteRecurrence,
+  jobResult,
+  readPlantPhoto,
   researchPlant,
 } from '../api';
 import { shortDate, todayIso } from '../format';
-import { useBusy } from '../hooks';
+import { useBusy, useRunningJob } from '../hooks';
 import { prepare } from '../photo';
 import { confirmFirst } from '../ui/confirm';
 import { FormSheet } from '../ui/Sheet';
+import PlantHealth, { HealthBadge, healthOf, type HealthEntry } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
 import TaskRow from './TaskRow';
 import { PlantKinds } from '../types';
@@ -65,10 +68,21 @@ export default function PlantCard({
 }) {
   const { busy, run } = useBusy(fail);
   const [asking, setAsking] = useState(false);
+  const [checking, setChecking] = useState<HealthEntry | null>(null);
   const [description, setDescription] = useState(plant.description);
   const [selected, setSelected] = useState<string[] | null>(null);
   const [sowOn, setSowOn] = useState(todayIso());
   const [sowSelected, setSowSelected] = useState<string[] | null>(null);
+
+  useRunningJob<{ plant: Plant }>(
+    { 'plant-lookup': 'look', 'plant-photo': 'photo', 'plant-diagnosis': 'diagnose' },
+    (id) =>
+      id === plant.id ||
+      plant.photos.some((photo) => photo.id === id) ||
+      plant.healthChecks.some((check) => check.id === id),
+    run,
+    ({ plant: saved }) => onChanged(saved),
+  );
 
   const profile = plant.profile;
   const seed = plant.kind === PlantKinds.SeedPacket;
@@ -105,7 +119,7 @@ export default function PlantCard({
     run('photo', async () => {
       const captured = await prepare(file);
 
-      const { plant: saved } = await addPlantPhoto(plant.id, {
+      const { plant: saved, job } = await addPlantPhoto(plant.id, {
         imageBase64: captured.base64,
         mediaType: captured.mediaType,
         takenOn: todayIso(),
@@ -113,9 +127,13 @@ export default function PlantCard({
         note: null,
       });
 
+      // Stored, so on show, whatever the reading of it comes to.
       onChanged(saved);
+      onChanged((await jobResult<{ plant: Plant }>(job)).plant);
     });
   };
+
+  const readPhoto = (photoId: string) => run('photo', async () => onChanged(await readPlantPhoto(photoId)));
 
   const removePhoto = async (photoId: string, stage: string) => {
     if (!(await confirmFirst(`Delete this photo${stage === '' ? '' : ` ("${stage}")`}?`))) {
@@ -176,7 +194,7 @@ export default function PlantCard({
   };
 
   const remove = async () => {
-    if (!(await confirmFirst(`Delete "${plant.name}"? Its photos, care schedules and pending tasks go too.`))) {
+    if (!(await confirmFirst(`Delete "${plant.name}"? Its photos, health log, care schedules and pending tasks go too.`))) {
       return;
     }
 
@@ -208,6 +226,7 @@ export default function PlantCard({
         <h2>
           {plant.name}
           {seed && <span className="badge">Seed packet</span>}
+          <HealthBadge status={healthOf(plant)} />
         </h2>
 
         <p className="muted">
@@ -217,7 +236,10 @@ export default function PlantCard({
         </p>
 
         <div className="actions">
-          <button type="button" disabled={busy !== null} onClick={() => setAsking(true)}>
+          <button type="button" disabled={busy !== null} onClick={() => setChecking('diagnose')}>
+            <Stethoscope /> {busy === 'diagnose' ? 'Working out what is wrong…' : 'Health check'}
+          </button>
+          <button type="button" className="ghost" disabled={busy !== null} onClick={() => setAsking(true)}>
             <Search /> {busy === 'look' ? 'Looking it up…' : profile ? 'Look it up again' : 'Look it up'}
           </button>
           <button type="button" className="ghost" onClick={onEdit}>
@@ -253,6 +275,16 @@ export default function PlantCard({
           </ul>
         )}
       </section>
+
+      <PlantHealth
+        plant={plant}
+        adding={checking}
+        onAdding={setChecking}
+        busy={busy}
+        run={run}
+        onChanged={onChanged}
+        onReload={onReload}
+      />
 
       <section className="block">
         <header>
@@ -297,6 +329,17 @@ export default function PlantCard({
                   {photo.stage === '' ? 'Unlabelled' : photo.stage}
                   <small>{shortDate(photo.takenOn)}</small>
                   {photo.note && <small>{photo.note}</small>}
+                  {/* With a note it was read, and the picture did not say. */}
+                  {photo.stage === '' && !photo.note && (
+                    <button
+                      type="button"
+                      className="ghost"
+                      disabled={busy !== null}
+                      onClick={() => readPhoto(photo.id)}
+                    >
+                      {busy === 'photo' ? 'Reading…' : 'Read it'}
+                    </button>
+                  )}
                 </figcaption>
               </figure>
             ))}

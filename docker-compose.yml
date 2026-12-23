@@ -64,6 +64,10 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    # An answer being waited for is paid for, so the api finishes it before it
+    # stops. Ten minutes at the very most (HostOptions.ShutdownTimeout); with
+    # nothing running it stops at once.
+    stop_grace_period: 10m30s
     restart: unless-stopped
 
 volumes:

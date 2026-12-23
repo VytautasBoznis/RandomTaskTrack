@@ -18,6 +18,14 @@ public class PlantsRepository : IPlantsRepository
     private const string SelectPhotoMeta = @"
         id, plant_id, media_type, stage, note, taken_on, created_at";
 
+    private const string SelectHealthColumns = @"
+        h.id, h.plant_id, h.status, h.comment, h.analysis::text AS analysis, h.analyzed_at,
+        h.analysis_model, h.planned_at, h.checked_on, h.created_at,
+        ARRAY(SELECT p.id
+              FROM tracker.plant_photos p
+              WHERE p.health_check_id = h.id
+              ORDER BY p.id) AS photo_ids";
+
     /// <summary>
     /// The link is a jsonb field rather than a column (see the plants
     /// migration), so this filter cannot use an index. It does not need to:
@@ -77,12 +85,16 @@ public class PlantsRepository : IPlantsRepository
 
     public async Task SaveProfileAsync(Plant plant, IUnitOfWork unitOfWork)
     {
+        // The lookup only names the species when the user has not. A hand-typed
+        // correction is the better answer by definition — it came from someone
+        // holding the plant. Decided here rather than on the row the lookup
+        // started from, because it can be typed in while the lookup runs.
         await unitOfWork.Connection.ExecuteAsync(
             @"UPDATE tracker.plant_plants
               SET description    = @Description,
                   profile        = @Profile::jsonb,
-                  species        = @Species,
-                  latin_name     = @LatinName,
+                  species        = COALESCE(NULLIF(btrim(species), ''), @Species),
+                  latin_name     = COALESCE(NULLIF(btrim(latin_name), ''), @LatinName),
                   researched_at  = @ResearchedAt,
                   research_model = @ResearchModel,
                   updated_at     = now()
@@ -114,6 +126,7 @@ public class PlantsRepository : IPlantsRepository
             $@"SELECT {SelectPhotoMeta}
                FROM tracker.plant_photos
                WHERE plant_id = ANY(@ids)
+                 AND health_check_id IS NULL
                ORDER BY taken_on DESC, created_at DESC",
             new { ids },
             unitOfWork.Transaction);
@@ -135,6 +148,7 @@ public class PlantsRepository : IPlantsRepository
             $@"SELECT {SelectPhotoMeta}, image
                FROM tracker.plant_photos
                WHERE plant_id = @plantId
+                 AND health_check_id IS NULL
                ORDER BY taken_on DESC, created_at DESC
                LIMIT 1",
             new { plantId },
@@ -145,9 +159,9 @@ public class PlantsRepository : IPlantsRepository
     {
         await unitOfWork.Connection.ExecuteAsync(
             @"INSERT INTO tracker.plant_photos
-                  (id, plant_id, image, media_type, stage, note, taken_on)
+                  (id, plant_id, health_check_id, image, media_type, stage, note, taken_on)
               VALUES
-                  (@Id, @PlantId, @Image, @MediaType, @Stage, @Note, @TakenOn)",
+                  (@Id, @PlantId, @HealthCheckId, @Image, @MediaType, @Stage, @Note, @TakenOn)",
             photo,
             unitOfWork.Transaction);
     }
@@ -172,6 +186,86 @@ public class PlantsRepository : IPlantsRepository
         return affected > 0;
     }
 
+    public async Task<List<PlantHealthCheck>> GetHealthChecksAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<PlantHealthCheck>(
+            $@"SELECT {SelectHealthColumns}
+               FROM tracker.plant_health_checks h
+               WHERE h.plant_id = ANY(@ids)
+               ORDER BY h.created_at DESC",
+            new { ids = plantIds.ToArray() },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task<PlantHealthCheck?> GetHealthCheckAsync(Guid checkId, IUnitOfWork unitOfWork)
+    {
+        return await unitOfWork.Connection.QueryFirstOrDefaultAsync<PlantHealthCheck>(
+            $"SELECT {SelectHealthColumns} FROM tracker.plant_health_checks h WHERE h.id = @checkId",
+            new { checkId },
+            unitOfWork.Transaction);
+    }
+
+    public async Task<List<PlantPhoto>> GetHealthPhotosAsync(Guid checkId, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<PlantPhoto>(
+            $@"SELECT {SelectPhotoMeta}, image
+               FROM tracker.plant_photos
+               WHERE health_check_id = @checkId
+               ORDER BY id",
+            new { checkId },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task AddHealthCheckAsync(PlantHealthCheck check, IUnitOfWork unitOfWork)
+    {
+        await unitOfWork.Connection.ExecuteAsync(
+            @"INSERT INTO tracker.plant_health_checks
+                  (id, plant_id, status, comment, checked_on)
+              VALUES
+                  (@Id, @PlantId, @Status, @Comment, @CheckedOn)",
+            check,
+            unitOfWork.Transaction);
+    }
+
+    public async Task SaveHealthAnalysisAsync(PlantHealthCheck check, IUnitOfWork unitOfWork)
+    {
+        await unitOfWork.Connection.ExecuteAsync(
+            @"UPDATE tracker.plant_health_checks
+              SET status         = @Status,
+                  analysis       = @Analysis::jsonb,
+                  analyzed_at    = @AnalyzedAt,
+                  analysis_model = @AnalysisModel
+              WHERE id = @Id",
+            check,
+            unitOfWork.Transaction);
+    }
+
+    public async Task<bool> MarkHealthCheckPlannedAsync(Guid checkId, IUnitOfWork unitOfWork)
+    {
+        int affected = await unitOfWork.Connection.ExecuteAsync(
+            @"UPDATE tracker.plant_health_checks
+              SET planned_at = now()
+              WHERE id = @checkId AND planned_at IS NULL",
+            new { checkId },
+            unitOfWork.Transaction);
+
+        return affected > 0;
+    }
+
+    public async Task<bool> DeleteHealthCheckAsync(Guid checkId, IUnitOfWork unitOfWork)
+    {
+        int affected = await unitOfWork.Connection.ExecuteAsync(
+            "DELETE FROM tracker.plant_health_checks WHERE id = @checkId",
+            new { checkId },
+            unitOfWork.Transaction);
+
+        return affected > 0;
+    }
+
     public async Task<List<TaskListItemDto>> GetPendingTasksAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)
     {
         string[] ids = ToTextIds(plantIds);
@@ -191,6 +285,22 @@ public class PlantsRepository : IPlantsRepository
                  AND t.{ByPlantId}
                ORDER BY t.due_on, t.title",
             new { plantIds = ids, pending = (int)TaskItemStatus.Pending },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task<List<TaskListItemDto>> GetRecentCareAsync(Guid plantId, DateTime since, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<TaskListItemDto>(
+            $@"SELECT id, title, notes, due_on, status, completed_at
+               FROM tracker.task_tasks
+               WHERE completed_at >= @since
+                 AND status <> @pending
+                 AND {ByPlantId}
+               ORDER BY completed_at DESC
+               LIMIT 30",
+            new { plantIds = new[] { plantId.ToString() }, since, pending = (int)TaskItemStatus.Pending },
             unitOfWork.Transaction);
 
         return rows.ToList();

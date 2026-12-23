@@ -27,6 +27,8 @@ internal static class PlantMapper
 
     public static string Serialize(PlantProfile profile) => JsonSerializer.Serialize(profile, Options);
 
+    public static string Serialize(PlantHealthAnalysis analysis) => JsonSerializer.Serialize(analysis, Options);
+
     /// <summary>The task/recurrence payload for a plant. Copied onto every
     /// instance the schedule spawns, which is what makes the link stick.</summary>
     public static string PayloadFor(Guid plantId, string careTitle) =>
@@ -42,7 +44,8 @@ internal static class PlantMapper
         Plant plant,
         List<TaskListItemDto> tasks,
         List<RecurrenceListItemDto> recurrences,
-        List<PlantPhotoDto> photos) => new()
+        List<PlantPhotoDto> photos,
+        List<PlantHealthCheck> healthChecks) => new()
     {
         Id = plant.Id,
         Kind = plant.Kind,
@@ -57,15 +60,30 @@ internal static class PlantMapper
         // ResearchedAt rather than the blob is the test: a lookup that came back
         // empty-handed still wrote a row, and an empty profile card is worse
         // than none at all.
-        Profile = plant.ResearchedAt.HasValue ? Deserialize(plant.Profile) : null,
+        Profile = plant.ResearchedAt.HasValue ? Deserialize<PlantProfile>(plant.Profile) : null,
 
         ResearchedAt = plant.ResearchedAt,
         ResearchModel = plant.ResearchModel,
         Tasks = tasks,
         Recurrences = recurrences,
         Photos = photos,
+        HealthChecks = healthChecks.Select(ToDto).ToList(),
         CreatedAt = plant.CreatedAt,
         UpdatedAt = plant.UpdatedAt
+    };
+
+    public static PlantHealthCheckDto ToDto(PlantHealthCheck check) => new()
+    {
+        Id = check.Id,
+        Status = check.Status,
+        Comment = check.Comment,
+        Analysis = Deserialize<PlantHealthAnalysis>(check.Analysis),
+        AnalyzedAt = check.AnalyzedAt,
+        AnalysisModel = check.AnalysisModel,
+        PlannedAt = check.PlannedAt,
+        CheckedOn = check.CheckedOn,
+        CreatedAt = check.CreatedAt,
+        PhotoIds = check.PhotoIds
     };
 
     /// <summary>
@@ -118,7 +136,7 @@ internal static class PlantMapper
         }
     }
 
-    private static PlantProfile? Deserialize(string json)
+    private static T? Deserialize<T>(string? json) where T : class
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -127,7 +145,7 @@ internal static class PlantMapper
 
         try
         {
-            return JsonSerializer.Deserialize<PlantProfile>(json, Options);
+            return JsonSerializer.Deserialize<T>(json, Options);
         }
         catch (JsonException)
         {

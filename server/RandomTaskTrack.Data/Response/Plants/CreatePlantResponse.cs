@@ -1,3 +1,4 @@
+using RandomTaskTrack.Data.Dtos.Jobs;
 using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Response.Base;
 
@@ -8,9 +9,9 @@ public class CreatePlantResponse : BaseResponse
     public PlantDto Plant { get; set; } = new();
 
     /// <summary>
-    /// Set when the plant was saved but the lookup did not answer — no API key,
-    /// provider down, a reply that was not JSON. The plant is real either way;
-    /// the card offers to look it up again.
+    /// The lookup, already running. It may fail — no API key, provider down, a
+    /// reply that was not JSON — and the plant is real either way; the card
+    /// offers to look it up again.
     /// </summary>
-    public string? ResearchError { get; set; }
+    public AiJobDto? Job { get; set; }
 }

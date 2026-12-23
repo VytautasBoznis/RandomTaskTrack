@@ -23,6 +23,9 @@ Leaving `AI_API_KEY` empty is supported: chat returns a clear error and
 everything else works — a plant added without it is saved unidentified, with the
 lookup offered again on its card.
 
+Stopping the API waits for AI answers that are on their way, up to ten minutes,
+because they are paid for. With nothing running it stops at once.
+
 `AI_WEB_SEARCH` (default true) lets the plant lookup use Anthropic's server-side
 search. It is billed per search on top of tokens; set it false for a key whose
 organisation has not enabled the tool, and the lookup answers from what the
@@ -88,13 +91,18 @@ Jenkinsfile   build → push → deploy
 | GET | `/api/recipes/catalog` | bulk catalog status — loaded, running, progress |
 | POST | `/api/recipes/catalog/import` | starts the bulk load in the background |
 | GET | `/api/plants` | every plant, its photos, care schedule and pending tasks — one call |
-| POST | `/api/plants` | add a plant or a seed packet; a photo and/or a description identifies it |
+| POST | `/api/plants` | add a plant or a seed packet, and start looking it up (*job*) from a photo and/or a description |
 | PUT | `/api/plants/{id}` · DELETE `/api/plants/{id}` | delete takes the photos, schedules and pending tasks with it |
-| POST | `/api/plants/{id}/research` | ask again, with a better description and the newest photo |
-| POST | `/api/plants/{id}/photos` | add a photo, which is also a stage — the AI labels it |
+| POST | `/api/plants/{id}/research` | *job* — ask again, with a better description and the newest photo |
+| POST | `/api/plants/{id}/photos` | add a photo, which is also a stage, and start the AI labelling it (*job*) |
+| POST | `/api/plants/photos/{id}/reading` | *job* — label a photo whose first read failed |
 | GET | `/api/plants/photos/{id}` · DELETE | the image bytes · remove a stage |
 | POST | `/api/plants/{id}/schedule` | turn chosen care lines into recurrences |
 | POST | `/api/plants/{id}/sowing` | date a seed packet's plan from the day it gets sown |
+| POST | `/api/plants/{id}/health` | add to the health log — a comment, up to four photos, a verdict; saves only |
+| POST | `/api/plants/health/{id}/diagnosis` | *job* — ask the AI what is wrong and how to fix it |
+| POST | `/api/plants/health/{id}/plan` | put chosen treatment steps on the board as dated tasks, once |
+| DELETE | `/api/plants/health/{id}` | the entry and its photos; tasks already on the board stay |
 | GET | `/api/finance/overview` | accounts, cash, deposits, positions, flows, debts, targets — one call |
 | GET | `/api/finance/projection` | the monthly series; `months`, `historyMonths`, `stockGrowth` |
 | POST | `/api/finance/prices/refresh` | pull share prices and FX rates |
@@ -107,16 +115,21 @@ Jenkinsfile   build → push → deploy
 | POST/DELETE | `/api/finance/debts/{id}/payments` | lump sums off the principal |
 | GET | `/api/learning` | every path with its steps, and every credential held — one call |
 | POST/PUT/DELETE | `/api/learning/goals[/{id}]` | a path: why, expected benefits, "prepared by" |
-| POST | `/api/learning/goals/{id}/plan` | draft or re-draft the route; committed steps survive it |
+| POST | `/api/learning/goals/{id}/plan` | *job* — draft or re-draft the route; committed steps survive it |
 | POST | `/api/learning/goals/{id}/steps` | commit chosen lines of the plan to the path |
 | PUT/DELETE | `/api/learning/steps/{id}` | status, dates, and the result — the grade or the retake |
 | POST | `/api/learning/steps/{id}/task` | put a step on the board as a dated task |
 | POST/PUT/DELETE | `/api/learning/credentials[/{id}]` | what you already hold; PUT is also how a renewal is recorded |
-| POST | `/api/learning/credentials/{id}/renewal` | look up whether it expires, and how it renews |
+| POST | `/api/learning/credentials/{id}/renewal` | *job* — look up whether it expires, and how it renews |
 | POST | `/api/learning/credentials/{id}/reminder` | a dated renewal on the board; rejected for a permanent one |
 | GET/POST/PUT/DELETE | `/api/notes` | markdown notes, newest edit first |
-| POST | `/api/chat/messages` | one agent turn |
+| POST | `/api/chat/messages` | *job* — one agent turn; 409 while the previous one is still running |
 | GET | `/api/chat/conversations`, `/api/chat/conversations/{id}` | |
+| GET | `/api/jobs/{id}` | whether the AI has answered: running, done with the result, or failed with the reason |
+| GET | `/api/jobs` | everything still running, for a page that was closed meanwhile |
+
+*job* endpoints answer `202` with a job straight away — see "Asking the AI is a
+job" below.
 
 Tokens last **30 days** — the tablet is a permanently signed-in kiosk.
 
@@ -185,12 +198,31 @@ Care schedules are anchored `from_completion`. Watering three days late means
 the next one is three days later too — with `from_schedule` a holiday comes back
 as a column of overdue rows nobody can act on.
 
+**Asking the AI is a job, not a request.** An answer takes minutes, and whatever
+sits between the browser and the API gives up sooner. The answer then arrives,
+is billed, and has nobody to go to — and the obvious next move is to press the
+button again and buy it twice. So `AiJobRunner` runs the operation outside the
+request, the endpoint returns the job, and the page polls `/api/jobs/{id}`. The
+operation saves what it learned itself, so an answer lands whether or not a page
+is waiting; the job's own row only carries the word that it is done.
+
+Nothing is bought twice by accident. A unique index allows one running job per
+kind and target, and a second press joins it. A page that comes back finds the
+running job and shows it. The API waits for its jobs before it shuts down. A job
+whose server died anyway is recognised by its heartbeat and fails after two
+minutes; it is never re-run on its own. And the SDK's own retries are off,
+because they also retry dropped connections, whose answers may well have been
+generated: only a request turned away as too busy (429, 503, 529) is repeated.
+
+Chat is the exception to joining: a second message is not the same question, so
+it gets a 409. A turn is still one transaction, so nothing of it shows until it
+is done.
+
 **The plant lookup is one completion, and it is allowed to fail.** No tools of
 ours, no conversation, no stored chat: `IPlantResearcher` asks the model to
-answer in JSON and parses what comes back. Failure is not fatal on the way in —
-running with `AI_API_KEY` empty is supported, so a plant added without a lookup
-is still a plant and the card offers to retry. Only pressing "look it up"
-reports the failure as an error, because that button does exactly one thing.
+answer in JSON and parses what comes back. The plant is saved before anything is
+asked, so one added with `AI_API_KEY` empty, or whose lookup failed, is still a
+plant and the card offers to retry.
 
 **A photo is worth more than the description, and a seed packet is mostly a
 name.** The lookup takes an image, and the image outranks the words when they
@@ -212,7 +244,7 @@ search result's `encrypted_content`, without which the resumed request is
 rejected.
 
 **Every photo is a stage.** There is no separate "mark a stage" anywhere:
-photographing something is how a change gets recorded, so an upload runs a
+photographing something is how a change gets recorded, so an upload starts a
 second, cheaper AI call that says what the picture shows ("first true leaves",
 "looking leggy") and that becomes the label. Best-effort, like the lookup — a
 photo is worth keeping whether or not anything could be said about it. A
@@ -227,6 +259,24 @@ cascades on delete, unlike the care tasks, which have no foreign key to cascade
 from. The list queries never select the `image` column; the UI fetches each
 photo separately, with the bearer token, because an `<img>` tag cannot send a
 header.
+
+**Plant health is a log, not a ticket.** One table, `plant_health_checks`, one
+row per entry: a comment, photos, a verdict, a diagnosis, in any combination.
+Nothing gets opened or closed — how a plant is doing is the newest entry that
+has a verdict, and a bare comment leaves that alone. Saving and diagnosing are
+separate calls because the second one takes minutes and can fail, and neither
+should cost the photos. The diagnosis is shown more than the photos: the earlier
+checks, the care schedule, what was done or skipped in the last month and what
+is still pending, because most houseplant trouble is how it is looked after. The
+previous photos go along for comparison.
+
+Its photos live in `plant_photos` with a `health_check_id`, and everything that
+reads stages filters those out. A close-up of a bad leaf is not a stage, and
+should not become the thumbnail or what a re-lookup identifies the plant from.
+
+Treatment steps become dated one-off tasks, only when picked. `planned_at` marks
+a check as done with: treatment tasks get ticked off and leave the pending list,
+so without it a finished course would be offered again.
 
 **A seed packet is a plant you do not have yet** — same table, `kind = 2`. When
 it comes up it becomes a plant with one UPDATE, keeping the photos and the tasks

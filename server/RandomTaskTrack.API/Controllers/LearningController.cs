@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using RandomTaskTrack.API.ActionFilters;
 using RandomTaskTrack.API.Controllers.Base;
+using RandomTaskTrack.Business.Ai;
 using RandomTaskTrack.Business.Base;
 using RandomTaskTrack.Business.Operations.Learning;
+using RandomTaskTrack.Data.Models.Constants;
 using RandomTaskTrack.Data.Models.Enums;
 using RandomTaskTrack.Data.Request.Learning;
+using RandomTaskTrack.Data.Response.Base;
 
 namespace RandomTaskTrack.API.Controllers;
 
@@ -14,10 +17,12 @@ namespace RandomTaskTrack.API.Controllers;
 public class LearningController : BaseController
 {
     private readonly OperationFactory _operationFactory;
+    private readonly AiJobRunner _jobs;
 
-    public LearningController(OperationFactory operationFactory, ILogger<LearningController> logger) : base(logger)
+    public LearningController(OperationFactory operationFactory, AiJobRunner jobs, ILogger<LearningController> logger) : base(logger)
     {
         _operationFactory = operationFactory;
+        _jobs = jobs;
     }
 
     /// <summary>Every path with its steps, and every credential held.</summary>
@@ -64,7 +69,7 @@ public class LearningController : BaseController
         request.Id = id;
         request.SessionUserData = GetSessionModelFromJwt();
 
-        return Ok(await _operationFactory.Get<DraftLearningPlanOperation>().Run(request));
+        return await StartAsync(AiJobKinds.LearningPlan, id, operations => operations.Get<DraftLearningPlanOperation>().Run(request));
     }
 
     /// <summary>Commits chosen lines of the plan to the path.</summary>
@@ -142,7 +147,7 @@ public class LearningController : BaseController
     {
         var request = new ResearchCredentialRequest { Id = id, SessionUserData = GetSessionModelFromJwt() };
 
-        return Ok(await _operationFactory.Get<ResearchCredentialOperation>().Run(request));
+        return await StartAsync(AiJobKinds.CredentialRenewal, id, operations => operations.Get<ResearchCredentialOperation>().Run(request));
     }
 
     /// <summary>Puts a dated renewal on the board. Rejected for a permanent one.</summary>
@@ -153,5 +158,12 @@ public class LearningController : BaseController
         request.SessionUserData = GetSessionModelFromJwt();
 
         return Ok(await _operationFactory.Get<CreateRenewalReminderOperation>().Run(request));
+    }
+
+    /// <summary>202: the answer takes longer than a request lives. See JobsController.</summary>
+    private async Task<IActionResult> StartAsync<TResponse>(string kind, Guid targetId, Func<OperationFactory, Task<TResponse>> work)
+        where TResponse : BaseResponse
+    {
+        return Accepted((await _jobs.StartOrJoinAsync(kind, targetId, work)).Response);
     }
 }

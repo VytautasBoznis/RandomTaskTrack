@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Anthropic;
+using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -34,6 +35,9 @@ public class AnthropicAiProvider : IAiProvider
     /// </summary>
     private const int MaxWebSearches = 4;
 
+    /// <summary>Between tries when Anthropic is too busy to start.</summary>
+    private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20)];
+
     private readonly AnthropicClient _client;
     private readonly AiOptions _options;
     private readonly ILogger<AnthropicAiProvider> _logger;
@@ -56,7 +60,13 @@ public class AnthropicAiProvider : IAiProvider
         _client = new AnthropicClient
         {
             ApiKey = _options.ApiKey,
-            Timeout = TimeSpan.FromMinutes(_options.RequestTimeoutMinutes)
+            Timeout = TimeSpan.FromMinutes(_options.RequestTimeoutMinutes),
+
+            // The SDK would retry a dropped connection twice, silently. But a
+            // connection that drops minutes in has most likely been answered
+            // and billed at the other end, so that buys the answer three times.
+            // CreateAsync retries what is known to have been turned away.
+            MaxRetries = 0
         };
     }
 
@@ -79,7 +89,9 @@ public class AnthropicAiProvider : IAiProvider
             usage.CacheReadTokens += (int)(response.Usage?.CacheReadInputTokens ?? 0);
             usage.CacheWriteTokens += (int)(response.Usage?.CacheCreationInputTokens ?? 0);
 
-            bool paused = response.StopReason?.ToString() == "pause_turn";
+            // Raw, not ToString: that one is the JSON, quotes and all, and never
+            // equals anything.
+            bool paused = response.StopReason?.Raw() == "pause_turn";
 
             if (!paused || resume >= MaxPauseResumes)
             {
@@ -162,7 +174,7 @@ public class AnthropicAiProvider : IAiProvider
             // field-by-field reconstruction ToParams exists to avoid, and the
             // resumed request is invalid if encrypted_content is lost in it.
             // Timeout below is what buys the time instead.
-            return await _client.Messages.Create(parameters, cancellationToken: cancellationToken);
+            return await CreateAsync(parameters, cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -185,6 +197,28 @@ public class AnthropicAiProvider : IAiProvider
                 "The AI provider request failed.",
                 ExceptionCodes.AI_PROVIDER_FAILED,
                 ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Asks, and asks again only when the request was turned away at the door:
+    /// rate limited (429) or overloaded (503, 529). Anything else may have run,
+    /// and running it again would mean paying for it again.
+    /// </summary>
+    private async Task<Message> CreateAsync(MessageCreateParams parameters, CancellationToken cancellationToken)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await _client.Messages.Create(parameters, cancellationToken: cancellationToken);
+            }
+            catch (AnthropicApiException ex) when (attempt < RetryDelays.Length && (int)ex.StatusCode is 429 or 503 or 529)
+            {
+                _logger.LogWarning("Anthropic was too busy ({Status}); trying again", (int)ex.StatusCode);
+
+                await Task.Delay(RetryDelays[attempt], cancellationToken);
+            }
         }
     }
 
@@ -407,8 +441,8 @@ public class AnthropicAiProvider : IAiProvider
     {
         var mapped = new AiModels.AiResponse
         {
-            Model = response.Model.ToString() ?? string.Empty,
-            StopReason = MapStopReason(response.StopReason?.ToString()),
+            Model = response.Model.Raw(),
+            StopReason = MapStopReason(response.StopReason?.Raw()),
             Usage = new AiModels.AiUsage
             {
                 InputTokens = (int)(response.Usage?.InputTokens ?? 0),

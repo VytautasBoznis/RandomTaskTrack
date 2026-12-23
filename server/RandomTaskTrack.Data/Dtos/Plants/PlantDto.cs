@@ -36,6 +36,10 @@ public class PlantDto
     /// <summary>Every photo, newest first — which is also the stage history.</summary>
     public List<PlantPhotoDto> Photos { get; set; } = new();
 
+    /// <summary>The health log, newest first. Its photos are listed here and
+    /// not under Photos.</summary>
+    public List<PlantHealthCheckDto> HealthChecks { get; set; } = new();
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus, SendHorizontal, Trash2 } from 'lucide-react';
 import { deleteConversation, getConversation, getConversations, sendChatMessage } from '../api';
 import { shortDate } from '../format';
-import { useApiError, useDomains } from '../hooks';
+import { useApiError, useDomains, useRunningJob } from '../hooks';
 import { href, navigate, redirect, useRoute } from '../routes';
 import { confirmFirst } from '../ui/confirm';
 import Page from '../ui/Page';
 import Split, { Item } from '../ui/Split';
 import Markdown from './Markdown';
-import type { AppliedToolCall, ConversationDetail, ConversationListItem } from '../types';
+import type { AppliedToolCall, ChatReply, ConversationDetail, ConversationListItem } from '../types';
 
 /** The stored tool calls are raw provider JSON; only the names are worth showing. */
 function toolNames(json: string | null) {
@@ -100,29 +100,45 @@ export default function Chat({ onUnauthorized }: { onUnauthorized: () => void })
     }
   }
 
-  async function send(event: FormEvent) {
-    event.preventDefault();
+  async function follow(turn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
 
     try {
-      // A turn can create or complete tasks, so re-read the conversation
-      // afterwards rather than appending the reply locally.
-      const reply = await sendChatMessage(id, message, domainId);
-      const conversation = await getConversation(reply.conversationId);
-
-      loadedId.current = conversation.id;
-      setMessage('');
-      setApplied(reply.appliedToolCalls);
-      setActive(conversation);
-      await reloadList();
-      redirect(href('chat', 'all', conversation.id));
+      await turn();
     } catch (e) {
       fail(e);
     } finally {
       setBusy(false);
     }
   }
+
+  // A turn can create or complete tasks, so re-read the conversation afterwards
+  // rather than appending the reply locally.
+  async function show(reply: ChatReply) {
+    const conversation = await getConversation(reply.conversationId);
+
+    loadedId.current = conversation.id;
+    setMessage('');
+    setApplied(reply.appliedToolCalls);
+    setActive(conversation);
+    await reloadList();
+    redirect(href('chat', 'all', conversation.id));
+  }
+
+  function send(event: FormEvent) {
+    event.preventDefault();
+    follow(async () => show(await sendChatMessage(id, message, domainId)));
+  }
+
+  // With a conversation open, only its own turn. Otherwise any: the first turn
+  // of a new one has no conversation yet to know it by.
+  useRunningJob<ChatReply>(
+    { chat: 'send' },
+    (target) => id === null || target === id,
+    (_, turn) => follow(turn),
+    show,
+  );
 
   const listed = conversations.find((conversation) => conversation.id === id);
 
@@ -183,9 +199,12 @@ export default function Chat({ onUnauthorized }: { onUnauthorized: () => void })
 
             {busy && (
               <>
-                <div className="message user">
-                  <p>{message}</p>
-                </div>
+                {/* Not known when the page was reloaded meanwhile. */}
+                {message !== '' && (
+                  <div className="message user">
+                    <p>{message}</p>
+                  </div>
+                )}
                 <p className="empty">Thinking…</p>
               </>
             )}

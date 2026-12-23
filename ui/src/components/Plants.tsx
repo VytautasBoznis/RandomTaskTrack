@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Sprout } from 'lucide-react';
-import { getPlants } from '../api';
+import { getPlants, jobResult } from '../api';
 import { dayLabel, lateBy, todayIso } from '../format';
 import { useApiError } from '../hooks';
 import { href, navigate, redirect, useRoute } from '../routes';
@@ -8,9 +8,10 @@ import Page from '../ui/Page';
 import Split, { Item } from '../ui/Split';
 import PlantCard from './PlantCard';
 import PlantForm from './PlantForm';
+import { HealthBadge, healthOf } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
-import { PlantKinds } from '../types';
-import type { Plant } from '../types';
+import { PlantHealthStatuses, PlantKinds } from '../types';
+import type { AiJob, Plant } from '../types';
 
 const LIST = href('plants', 'all');
 
@@ -19,9 +20,6 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
   const { item } = useRoute();
   const [plants, setPlants] = useState<Plant[] | null>(null);
   const [editing, setEditing] = useState<Plant | 'new' | null>(null);
-  // A lookup that failed is not an error the section is in — the plant is there
-  // and can be retried — so it says so once and gets out of the way.
-  const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(() => getPlants().then(setPlants).catch(fail), [fail]);
 
@@ -34,19 +32,25 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
   // plant catches up.
   const replace = (saved: Plant) => {
     setError(null);
-    setNotice(null);
     setPlants((current) => (current ?? []).map((plant) => (plant.id === saved.id ? saved : plant)));
   };
 
-  async function saved(plant: Plant, researchError: string | null) {
+  async function saved(plant: Plant, lookup: AiJob | null) {
     setEditing(null);
-    setNotice(researchError === null ? null : `Added "${plant.name}", but the lookup failed: ${researchError}`);
     setError(null);
 
     // Not replace(): a new plant is not in the list yet, and a renamed one
     // moves, since the list is alphabetical.
     await reload();
     navigate(href('plants', 'all', plant.id));
+
+    // The card follows it too, but only if it is still going by the time the
+    // card is there. Without an API key it has failed long before.
+    if (lookup) {
+      jobResult<{ plant: Plant }>(lookup)
+        .then((found) => replace(found.plant))
+        .catch(fail);
+    }
   }
 
   const picked = plants?.find((plant) => plant.id === item);
@@ -55,7 +59,7 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
 
   return (
     <Page
-      error={error ?? notice}
+      error={error}
       loading={plants === null}
       actions={
         <button type="button" onClick={() => setEditing('new')}>
@@ -76,6 +80,7 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
           list={plants!.map((plant) => {
             // Soonest first from the server, so the first is the one that matters.
             const next = plant.tasks[0];
+            const health = healthOf(plant);
 
             return (
               <Item
@@ -87,7 +92,13 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
                     {plant.photos.length > 0 ? <PlantPhotoImg photoId={plant.photos[0].id} alt="" /> : <Sprout />}
                   </span>
                 }
-                title={plant.name}
+                title={
+                  <>
+                    {plant.name}
+                    {/* Only trouble is worth a mark in the list. */}
+                    {health !== PlantHealthStatuses.Healthy && <HealthBadge status={health} />}
+                  </>
+                }
                 sub={[plant.kind === PlantKinds.SeedPacket && 'Seed packet', plant.location].filter(Boolean).join(', ')}
                 trail={
                   next && (

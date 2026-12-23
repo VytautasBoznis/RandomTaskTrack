@@ -34,8 +34,9 @@ public class AiLearningResearcher : ILearningResearcher
     /// budget sized to the JSON alone gets spent before the JSON starts.</summary>
     private const int PlanMaxTokens = 16000;
 
-    /// <summary>A renewal rule is a paragraph and a number.</summary>
-    private const int CredentialMaxTokens = 1500;
+    /// <summary>A renewal rule is a paragraph and a number, plus the thinking
+    /// and the searches it takes to get there.</summary>
+    private const int CredentialMaxTokens = 6000;
 
     // Bounds. These become rows the user scrolls on a tablet, so the limits are
     // about what stays readable rather than about what is possible.

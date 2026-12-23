@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { addSteps, deleteGoal, draftPlan } from '../api';
 import { countdown, shortDate } from '../format';
-import { useBusy } from '../hooks';
+import { useBusy, useRunningJob } from '../hooks';
 import { confirmFirst } from '../ui/confirm';
 import { FormSheet } from '../ui/Sheet';
 import PlanPanel from './PlanPanel';
@@ -42,6 +42,10 @@ export default function GoalCard({
   const [asking, setAsking] = useState(false);
   const [context, setContext] = useState(goal.context);
   const [adding, setAdding] = useState(false);
+
+  useRunningJob<{ goal: LearningGoal }>({ 'learning-plan': 'draft' }, (id) => id === goal.id, run, (result) =>
+    onChanged(result.goal),
+  );
 
   const { done, total } = progressOf(goal);
   const open = goal.steps.filter((step) => step.status === StepStatus.Planned || step.status === StepStatus.Doing);

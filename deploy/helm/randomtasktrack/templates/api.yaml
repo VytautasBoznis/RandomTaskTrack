@@ -37,6 +37,10 @@ spec:
         {{- include "randomtasktrack.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: api
     spec:
+      # An answer being waited for is paid for, so an old pod finishes it before
+      # it goes. Longer than HostOptions.ShutdownTimeout, which is ten minutes;
+      # with nothing running the pod stops at once.
+      terminationGracePeriodSeconds: 630
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}

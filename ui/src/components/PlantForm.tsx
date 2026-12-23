@@ -3,7 +3,7 @@ import { createPlant, updatePlant } from '../api';
 import { prepare, type CapturedPhoto } from '../photo';
 import { FormSheet } from '../ui/Sheet';
 import { PlantKinds } from '../types';
-import type { Plant, PlantKind } from '../types';
+import type { AiJob, Plant, PlantKind } from '../types';
 
 const KINDS: { id: PlantKind; label: string }[] = [
   { id: PlantKinds.Plant, label: 'A plant' },
@@ -22,7 +22,8 @@ export default function PlantForm({
   onCancel,
 }: {
   plant: Plant | null;
-  onSaved: (saved: Plant, researchError: string | null) => void;
+  /** `lookup` is what a new plant sets going. */
+  onSaved: (saved: Plant, lookup: AiJob | null) => void;
   onCancel: () => void;
 }) {
   const [kind, setKind] = useState<PlantKind>(plant?.kind ?? PlantKinds.Plant);
@@ -81,7 +82,7 @@ export default function PlantForm({
       notes: notes.trim() === '' ? null : notes,
     });
 
-    onSaved(created.plant, created.researchError);
+    onSaved(created.plant, created.job);
   }
 
   const seed = kind === PlantKinds.SeedPacket;
@@ -89,9 +90,6 @@ export default function PlantForm({
   return (
     <FormSheet
       title={plant ? `Edit ${plant.name}` : 'New plant'}
-      // The create path waits on the lookup, which searches the web and is
-      // seconds rather than milliseconds — "Saving" would look like a hang.
-      busyLabel={plant ? 'Saving…' : 'Looking it up…'}
       onSubmit={submit}
       onClose={onCancel}
     >

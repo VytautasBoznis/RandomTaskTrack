@@ -25,6 +25,7 @@ internal static class PlantLoader
             plant,
             await plantsRepository.GetPendingTasksAsync(ids, unitOfWork),
             await plantsRepository.GetCareRecurrencesAsync(ids, unitOfWork),
-            await plantsRepository.GetPhotosAsync(ids, unitOfWork));
+            await plantsRepository.GetPhotosAsync(ids, unitOfWork),
+            await plantsRepository.GetHealthChecksAsync(ids, unitOfWork));
     }
 }

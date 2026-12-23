@@ -1,5 +1,7 @@
+import { AiJobStatuses } from './types';
 import type {
   AccountDraft,
+  AiJob,
   CatalogStatus,
   ChatReply,
   CompletionLogItem,
@@ -35,8 +37,10 @@ import type {
   PlantCareTask,
   PlantDraft,
   PlantEdit,
+  PlantHealthDraft,
   PlantPhotoDraft,
   PlantSowingStep,
+  PlantTreatmentStep,
   PriceRefreshResult,
   ProjectionPoint,
   RecipeCandidate,
@@ -97,6 +101,55 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   return (await response.json()) as T;
 }
+
+// ── AI jobs ──────────────────────────────────────────────────────────────────
+// An answer takes minutes, which is longer than a request is allowed to live on
+// the way here. So asking only starts a job, and this asks after it until it is
+// done. Nothing is lost when the page goes away: the job runs on, its result is
+// saved, and useRunningJob picks the wait up again.
+
+const POLL_MS = 2000;
+
+/** Five minutes without a word from the server. A deploy or a tablet waking up
+ *  without wifi is over well before that. */
+const MAX_MISSES = 150;
+
+export async function jobResult<T>(job: AiJob): Promise<T> {
+  let misses = 0;
+
+  while (job.status === AiJobStatuses.Running) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+
+    try {
+      job = (await request<{ job: AiJob }>(`/jobs/${job.id}`)).job;
+      misses = 0;
+    } catch (e) {
+      // Failing to ask is not the job failing. Only a definite no is an answer.
+      const definite = e instanceof ApiError && e.status < 500;
+
+      if (definite || ++misses >= MAX_MISSES) {
+        throw e;
+      }
+    }
+  }
+
+  if (job.status === AiJobStatuses.Failed) {
+    throw new Error(job.error || 'The AI did not answer');
+  }
+
+  return job.result as T;
+}
+
+async function ask<T>(path: string, body?: unknown): Promise<T> {
+  const { job } = await request<{ job: AiJob }>(path, {
+    method: 'POST',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  return jobResult<T>(job);
+}
+
+export const getRunningJobs = async () => (await request<{ jobs: AiJob[] }>('/jobs')).jobs;
 
 export async function login(email: string, password: string): Promise<Session> {
   const { session } = await request<{ session: Session }>('/auth/login', {
@@ -277,11 +330,11 @@ export const deleteNote = (id: string) =>
 export const getPlants = async () => (await request<{ plants: Plant[] }>('/plants')).plants;
 
 /**
- * The plant is saved whether or not the lookup answered — `researchError` says
- * why it did not, and the card offers to try again.
+ * The plant is saved, and `job` is the lookup, just started. When that fails the
+ * plant is still there and the card offers to try again.
  */
 export const createPlant = (draft: PlantDraft) =>
-  request<{ plant: Plant; researchError: string | null }>('/plants', {
+  request<{ plant: Plant; job: AiJob }>('/plants', {
     method: 'POST',
     body: JSON.stringify(draft),
   });
@@ -296,19 +349,18 @@ export const updatePlant = async (id: string, edit: PlantEdit) =>
 
 /** Null description re-asks with the stored one — the retry after a failure. */
 export const researchPlant = async (id: string, description: string | null, usePhoto: boolean) =>
-  (
-    await request<{ plant: Plant }>(`/plants/${id}/research`, {
-      method: 'POST',
-      body: JSON.stringify({ description, usePhoto }),
-    })
-  ).plant;
+  (await ask<{ plant: Plant }>(`/plants/${id}/research`, { description, usePhoto })).plant;
 
-/** Adding a photo is how a stage gets recorded; the AI labels it. */
+/** Adding a photo is how a stage gets recorded; `job` is the AI labelling it. */
 export const addPlantPhoto = (id: string, draft: PlantPhotoDraft) =>
-  request<{ plant: Plant; readError: string | null }>(`/plants/${id}/photos`, {
+  request<{ plant: Plant; job: AiJob }>(`/plants/${id}/photos`, {
     method: 'POST',
     body: JSON.stringify(draft),
   });
+
+/** For a photo that was stored but never labelled. */
+export const readPlantPhoto = async (photoId: string) =>
+  (await ask<{ plant: Plant }>(`/plants/photos/${photoId}/reading`)).plant;
 
 export const deletePlantPhoto = (photoId: string) =>
   request<{ success: boolean }>(`/plants/photos/${photoId}`, { method: 'DELETE' });
@@ -345,6 +397,28 @@ export const createPlantSchedule = (id: string, tasks: PlantCareTask[]) =>
     body: JSON.stringify({ tasks }),
   });
 
+/** Saves the entry and nothing more; it comes back as the first health check. */
+export const addPlantHealthCheck = async (id: string, draft: PlantHealthDraft) =>
+  (
+    await request<{ plant: Plant }>(`/plants/${id}/health`, {
+      method: 'POST',
+      body: JSON.stringify(draft),
+    })
+  ).plant;
+
+/** Slow: it looks at every photo and may search the web. */
+export const diagnosePlant = async (checkId: string) =>
+  (await ask<{ plant: Plant }>(`/plants/health/${checkId}/diagnosis`)).plant;
+
+export const createTreatmentPlan = (checkId: string, steps: PlantTreatmentStep[]) =>
+  request<{ plant: Plant; createdTaskCount: number }>(`/plants/health/${checkId}/plan`, {
+    method: 'POST',
+    body: JSON.stringify({ steps }),
+  });
+
+export const deletePlantHealthCheck = (checkId: string) =>
+  request<{ success: boolean }>(`/plants/health/${checkId}`, { method: 'DELETE' });
+
 export const deletePlant = (id: string) =>
   request<{ success: boolean; deletedRecurrenceCount: number; deletedTaskCount: number }>(`/plants/${id}`, {
     method: 'DELETE',
@@ -357,10 +431,7 @@ export const getConversation = async (id: string) =>
   (await request<{ conversation: ConversationDetail }>(`/chat/conversations/${id}`)).conversation;
 
 export const sendChatMessage = (conversationId: string | null, message: string, domainId: number | null) =>
-  request<ChatReply>('/chat/messages', {
-    method: 'POST',
-    body: JSON.stringify({ conversationId, message, domainId }),
-  });
+  ask<ChatReply>('/chat/messages', { conversationId, message, domainId });
 
 export const deleteConversation = (id: string) =>
   request<{ success: boolean }>(`/chat/conversations/${id}`, { method: 'DELETE' });
@@ -539,10 +610,7 @@ export const deleteGoal = (id: string) =>
 
 /** Drafts the route, or drafts it again. Committed steps survive it. */
 export const draftPlan = async (id: string, context: string | null) =>
-  (await request<{ goal: LearningGoal }>(`/learning/goals/${id}/plan`, {
-    method: 'POST',
-    body: JSON.stringify({ context }),
-  })).goal;
+  (await ask<{ goal: LearningGoal }>(`/learning/goals/${id}/plan`, { context })).goal;
 
 /** Bulk, and deduped by title on the server — a double press adds nothing twice. */
 export const addSteps = async (id: string, steps: StepInput[]) =>
@@ -588,9 +656,7 @@ export const deleteCredential = (id: string) =>
 
 /** Looks up whether it expires. Never overwrites an answer already given by hand. */
 export const researchCredential = async (id: string) =>
-  (await request<{ credential: HeldCredential }>(`/learning/credentials/${id}/renewal`, {
-    method: 'POST',
-  })).credential;
+  (await ask<{ credential: HeldCredential }>(`/learning/credentials/${id}/renewal`)).credential;
 
 export const remindCredential = async (id: string, dueOn: string | null) =>
   (await request<{ credential: HeldCredential }>(`/learning/credentials/${id}/reminder`, {
