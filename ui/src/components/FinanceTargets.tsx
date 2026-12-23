@@ -1,105 +1,85 @@
-import { useCallback, useEffect, useState } from 'react';
-import { createTarget, deleteTarget, getFinanceOverview } from '../api';
-import { useApiError } from '../hooks';
+import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { createTarget, deleteTarget } from '../api';
+import { money, shortDate } from '../format';
+import { useBusy } from '../hooks';
+import { FormSheet } from '../ui/Sheet';
 import type { FinanceTarget } from '../types';
 
 /**
- * Marks on the projection. Both fields are optional but not both at once: an
- * amount alone is a goal line, a date alone is a milestone, both together is a
- * point to hit.
+ * Marks on the projection, so they are kept next to it. Both fields are
+ * optional but not both at once: an amount alone is a goal line, a date alone
+ * is a milestone, both together is a point to hit.
  */
-export default function FinanceTargets({ onUnauthorized }: { onUnauthorized: () => void }) {
-  const { error, setError, fail } = useApiError(onUnauthorized);
-  const [targets, setTargets] = useState<FinanceTarget[] | null>(null);
-  const [baseCurrency, setBaseCurrency] = useState('EUR');
+export default function FinanceTargets({
+  targets,
+  baseCurrency,
+  onChanged,
+  fail,
+}: {
+  targets: FinanceTarget[];
+  baseCurrency: string;
+  onChanged: () => void;
+  fail: (e: unknown) => void;
+}) {
+  const { busy, run } = useBusy(fail);
   const [adding, setAdding] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const reload = useCallback(
-    () =>
-      getFinanceOverview()
-        .then((o) => {
-          setTargets(o.targets);
-          setBaseCurrency(o.baseCurrency);
-        })
-        .catch(fail),
-    [fail],
-  );
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  async function onDelete(target: FinanceTarget) {
-    setBusyId(target.id);
-    setError(null);
-
-    try {
+  const onDelete = (target: FinanceTarget) =>
+    run(target.id, async () => {
       await deleteTarget(target.id);
-      await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  if (!targets) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+      onChanged();
+    });
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">Drawn on the net worth chart.</p>
-        <button type="button" onClick={() => setAdding(true)}>
-          Add target
+    <section className="card">
+      <header className="card-head">
+        <h2>Targets</h2>
+        <button type="button" className="ghost" onClick={() => setAdding(true)}>
+          <Plus /> Add target
         </button>
-      </div>
+      </header>
 
-      {error && <p className="error">{error}</p>}
+      {targets.length === 0 ? (
+        <p className="empty">None yet. They are drawn on the net worth chart.</p>
+      ) : (
+        <ul className="rows">
+          {targets.map((target) => (
+            <li key={target.id}>
+              <span className="grow">
+                {target.label}
+                <small>
+                  {target.amount !== null && money(target.amount, baseCurrency, 0)}
+                  {target.amount !== null && target.targetOn !== null && ' by '}
+                  {target.targetOn !== null && shortDate(target.targetOn)}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="ghost icon"
+                aria-label={`Delete ${target.label}`}
+                title="Delete"
+                disabled={busy === target.id}
+                onClick={() => onDelete(target)}
+              >
+                <Trash2 />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {adding && (
         <TargetForm
           baseCurrency={baseCurrency}
           onSaved={() => {
             setAdding(false);
-            reload();
+            onChanged();
           }}
           onCancel={() => setAdding(false)}
-          onError={fail}
         />
       )}
-
-      {targets.length === 0 ? (
-        <p className="empty">No targets yet.</p>
-      ) : (
-        <section className="card">
-          <ul>
-            {targets.map((target) => (
-              <li key={target.id}>
-                <span className="title">{target.label}</span>
-                <span className="notes">
-                  {target.amount !== null && `${target.amount.toLocaleString()} ${baseCurrency}`}
-                  {target.amount !== null && target.targetOn !== null && ' by '}
-                  {target.targetOn}
-                </span>
-                <span className="actions">
-                  <button
-                    type="button"
-                    className="danger"
-                    disabled={busyId === target.id}
-                    onClick={() => onDelete(target)}
-                  >
-                    Delete
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+    </section>
   );
 }
 
@@ -107,42 +87,30 @@ function TargetForm({
   baseCurrency,
   onSaved,
   onCancel,
-  onError,
 }: {
   baseCurrency: string;
   onSaved: () => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   const [label, setLabel] = useState('');
   const [amount, setAmount] = useState('');
   const [targetOn, setTargetOn] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const nothingToDraw = amount === '' && targetOn === '';
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
+  async function submit() {
+    await createTarget({
+      label,
+      targetOn: targetOn === '' ? null : targetOn,
+      amount: amount === '' ? null : Number(amount),
+      note: null,
+    });
 
-    try {
-      await createTarget({
-        label,
-        targetOn: targetOn === '' ? null : targetOn,
-        amount: amount === '' ? null : Number(amount),
-        note: null,
-      });
-
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+    onSaved();
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
+    <FormSheet title="New target" disabled={nothingToDraw} onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           Label
@@ -169,14 +137,6 @@ function TargetForm({
 
       {nothingToDraw && <p className="muted">Set an amount, a date, or both — otherwise there is nothing to draw.</p>}
 
-      <div className="actions">
-        <button type="submit" disabled={saving || nothingToDraw}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

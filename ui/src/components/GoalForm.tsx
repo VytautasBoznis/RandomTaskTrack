@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createGoal, updateGoal } from '../api';
+import { FormSheet } from '../ui/Sheet';
 import { GOAL_STATUS_LABELS, TIER_LABELS } from '../types';
 import type { LearningGoal, LearningGoalStatus, LearningTier } from '../types';
 
@@ -14,7 +15,7 @@ export default function GoalForm({
   onCancel,
 }: {
   goal: LearningGoal | null;
-  onSaved: () => void;
+  onSaved: (saved: LearningGoal) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(goal?.title ?? '');
@@ -25,14 +26,8 @@ export default function GoalForm({
   const [targetOn, setTargetOn] = useState(goal?.targetOn ?? '');
   const [context, setContext] = useState(goal?.context ?? '');
   const [notes, setNotes] = useState(goal?.notes ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-
+  async function submit() {
     const draft = {
       title: title.trim(),
       tier,
@@ -43,23 +38,17 @@ export default function GoalForm({
       notes: blank(notes),
     };
 
-    try {
-      if (goal) {
-        await updateGoal(goal.id, { ...draft, status });
-      } else {
-        await createGoal(draft);
-      }
-
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
-    } finally {
-      setBusy(false);
-    }
+    onSaved(await (goal ? updateGoal(goal.id, { ...draft, status }) : createGoal(draft)));
   }
 
   return (
-    <form className="task-form" onSubmit={submit}>
+    <FormSheet
+      title={goal ? 'Edit path' : 'New path'}
+      submitLabel={goal ? 'Save' : 'Add path'}
+      disabled={title.trim() === ''}
+      onSubmit={submit}
+      onClose={onCancel}
+    >
       <label>
         What are you going for?
         <input
@@ -139,7 +128,7 @@ export default function GoalForm({
           maxLength={4000}
           placeholder="Eight years on .NET, day-to-day Azure but no cert, no AWS. About 6 hours a week."
         />
-        <small className="muted">
+        <small>
           This is what the path gets drafted from — hours a week, what you already know, anything
           that constrains it. The more honest it is, the less the plan has to guess.
         </small>
@@ -149,17 +138,6 @@ export default function GoalForm({
         Notes
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={4000} />
       </label>
-
-      {error && <p className="error">{error}</p>}
-
-      <div className="actions">
-        <button type="submit" disabled={busy || title.trim() === ''}>
-          {busy ? 'Saving…' : goal ? 'Save' : 'Add path'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel} disabled={busy}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

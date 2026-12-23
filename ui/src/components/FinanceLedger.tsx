@@ -1,143 +1,116 @@
-import { useCallback, useEffect, useState } from 'react';
-import { createEntry, deleteEntry, getEntries, getFinanceOverview } from '../api';
-import { useApiError } from '../hooks';
+import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { createEntry } from '../api';
+import { money, monthLabel, shortDate, todayIso } from '../format';
+import { FormSheet } from '../ui/Sheet';
 import { FlowKinds } from '../types';
 import type { Account, Currency, FinanceFlow, FlowKind, LedgerEntry } from '../types';
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The ledger only grows. This much answers "did I log that", the rest is a press away. */
+const PAGE = 20;
 
 /**
  * The ledger is cash only — what actually moved. Current cash is derived from
  * it, so a balance that looks wrong means an entry is missing rather than a
  * number needing adjustment.
  */
-export default function FinanceLedger({ onUnauthorized }: { onUnauthorized: () => void }) {
-  const { error, setError, fail } = useApiError(onUnauthorized);
-  const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [flows, setFlows] = useState<FinanceFlow[]>([]);
-  const [currencies, setCurrencies] = useState<Currency[]>([]);
-  const [baseCurrency, setBaseCurrency] = useState('EUR');
-  const [search, setSearch] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+export function LedgerCard({
+  entries,
+  accounts,
+  search,
+  busy,
+  onSearch,
+  onDelete,
+}: {
+  entries: LedgerEntry[];
+  accounts: Account[];
+  search: string;
+  busy: string | null;
+  onSearch: (value: string) => void;
+  onDelete: (entry: LedgerEntry) => void;
+}) {
+  const [limit, setLimit] = useState(PAGE);
 
-  const reload = useCallback(
-    () =>
-      Promise.all([getEntries(null, null, search), getFinanceOverview()])
-        .then(([rows, overview]) => {
-          setEntries(rows);
-          setAccounts(overview.accounts);
-          setFlows(overview.flows);
-          setCurrencies(overview.currencies);
-          setBaseCurrency(overview.baseCurrency);
-        })
-        .catch(fail),
-    [fail, search],
-  );
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  async function onDelete(entry: LedgerEntry) {
-    if (!window.confirm(`Delete "${entry.name}"? This changes your cash balance.`)) {
-      return;
-    }
-
-    setBusyId(entry.id);
-    setError(null);
-
-    try {
-      await deleteEntry(entry.id);
-      await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  if (!entries) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+  const shown = entries.slice(0, limit);
+  const months = [...new Set(shown.map((entry) => entry.occurredOn.slice(0, 7)))];
 
   return (
-    <>
-      <div className="toolbar">
+    <section className="card">
+      <header className="card-head">
+        <h2>What moved</h2>
         <input
-          className="search"
+          type="search"
+          aria-label="Search the ledger"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => onSearch(e.target.value)}
           placeholder="Search the ledger"
         />
-        <button type="button" onClick={() => setAdding(true)}>
-          Log money
-        </button>
-      </div>
+      </header>
 
-      {error && <p className="error">{error}</p>}
-
-      {adding && (
-        <EntryForm
-          accounts={accounts}
-          flows={flows}
-          currencies={currencies}
-          baseCurrency={baseCurrency}
-          onSaved={() => {
-            setAdding(false);
-            reload();
-          }}
-          onCancel={() => setAdding(false)}
-          onError={fail}
-        />
+      {entries.length === 0 && (
+        <p className="empty">
+          {search === ''
+            ? 'Nothing logged. Start with one entry for what is in the account right now, and call it “Opening balance”.'
+            : `Nothing logged matches "${search}".`}
+        </p>
       )}
 
-      {entries.length === 0 ? (
-        <p className="empty">
-          Nothing logged. Start with one entry for what is in the account right now — call it
-          &ldquo;Opening balance&rdquo;.
-        </p>
-      ) : (
-        <section className="card">
-          <ul>
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <span className="title">{entry.name}</span>
-                <span className="notes">
-                  {entry.kind === FlowKinds.Income ? '+' : '−'}
-                  {entry.amount.toLocaleString()} {entry.currency} · {entry.occurredOn}
-                  {' · '}
-                  {accounts.find((a) => a.id === entry.accountId)?.name ?? 'unknown account'}
-                  {entry.category !== null && ` · ${entry.category}`}
-                </span>
-                <span className="actions">
+      {months.map((month) => (
+        <div key={month}>
+          <h3>{monthLabel(month)}</h3>
+          <ul className="rows">
+            {shown
+              .filter((entry) => entry.occurredOn.startsWith(month))
+              .map((entry) => (
+                <li key={entry.id}>
+                  <span className="grow">
+                    {entry.name}
+                    <small>
+                      {[
+                        shortDate(entry.occurredOn),
+                        accounts.find((a) => a.id === entry.accountId)?.name ?? 'Unknown account',
+                        entry.category,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </span>
+                  <span className={entry.kind === FlowKinds.Income ? 'amount in' : 'amount'}>
+                    {entry.kind === FlowKinds.Income ? '+' : '−'}
+                    {money(entry.amount, entry.currency)}
+                  </span>
                   <button
                     type="button"
-                    className="danger"
-                    disabled={busyId === entry.id}
+                    className="ghost icon"
+                    aria-label={`Delete ${entry.name}`}
+                    title="Delete"
+                    disabled={busy === entry.id}
                     onClick={() => onDelete(entry)}
                   >
-                    Delete
+                    <Trash2 />
                   </button>
-                </span>
-              </li>
-            ))}
+                </li>
+              ))}
           </ul>
-        </section>
+        </div>
+      ))}
+
+      {entries.length > limit && (
+        <button type="button" className="ghost more" onClick={() => setLimit(limit + PAGE)}>
+          Show {Math.min(PAGE, entries.length - limit)} more of {entries.length - limit}
+        </button>
       )}
-    </>
+    </section>
   );
 }
 
-function EntryForm({
+export function EntryForm({
   accounts,
   flows,
   currencies,
   baseCurrency,
   onSaved,
   onCancel,
-  onError,
 }: {
   accounts: Account[];
   flows: FinanceFlow[];
@@ -145,7 +118,6 @@ function EntryForm({
   baseCurrency: string;
   onSaved: () => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   // The first account, which is the first cash one — the usual answer, and
   // still one tap to change.
@@ -154,10 +126,9 @@ function EntryForm({
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(baseCurrency);
-  const [occurredOn, setOccurredOn] = useState(today());
+  const [occurredOn, setOccurredOn] = useState(todayIso());
   const [flowId, setFlowId] = useState('');
   const [category, setCategory] = useState('');
-  const [saving, setSaving] = useState(false);
 
   // Picking the flow fills the rest in: most entries are an instance of
   // something already defined, and retyping it is how they stop getting logged.
@@ -175,33 +146,24 @@ function EntryForm({
     }
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
+  async function submit() {
+    await createEntry({
+      accountId,
+      kind,
+      name,
+      amount: Number(amount),
+      currency,
+      occurredOn,
+      flowId: flowId === '' ? null : flowId,
+      category: category === '' ? null : category,
+      note: null,
+    });
 
-    try {
-      await createEntry({
-        accountId,
-        kind,
-        name,
-        amount: Number(amount),
-        currency,
-        occurredOn,
-        flowId: flowId === '' ? null : flowId,
-        category: category === '' ? null : category,
-        note: null,
-      });
-
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+    onSaved();
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
+    <FormSheet title="Log money" onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           Account
@@ -279,14 +241,6 @@ function EntryForm({
         </label>
       </div>
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

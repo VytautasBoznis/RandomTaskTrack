@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { getFinanceOverview, getProjection } from '../api';
+import { money as format, shortDate } from '../format';
 import { useApiError } from '../hooks';
-import { CashFlowChart, NetWorthChart, ProjectionTable } from './FinanceCharts';
-import { ACCOUNT_KIND_LABELS } from '../types';
+import { href } from '../routes';
+import Page from '../ui/Page';
+import { CashFlowChart, NetWorthChart, ProjectionTable, SERIES } from './FinanceCharts';
+import FinanceTargets from './FinanceTargets';
 import type { FinanceOverview, ProjectionPoint } from '../types';
 
 const HORIZONS = [
@@ -57,165 +61,164 @@ export default function FinanceOverviewPane({ onUnauthorized }: { onUnauthorized
   };
 
   if (!overview) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
+    return <Page error={error} loading />;
   }
 
   const currency = overview.baseCurrency;
-  const money = (value: number) =>
-    new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+  const money = (value: number) => format(value, currency, 0);
 
   const monthlyNet = overview.monthlyIncomeBase - overview.monthlyExpenseBase;
+  const owing = overview.debts.filter((debt) => debt.outstandingBase > 0).length;
+
+  // The same colour each of these has in the chart underneath.
+  const parts = [
+    { label: 'Cash', value: overview.cashBase, colour: SERIES.one },
+    { label: 'Deposits', value: overview.depositsBase, colour: SERIES.two },
+    { label: 'Holdings', value: overview.stocksBase, colour: SERIES.three },
+    { label: 'Property', value: overview.assetsBase, colour: SERIES.four },
+    { label: 'Owed', value: -overview.debtsBase, colour: SERIES.five },
+  ];
+
+  // Only once there is a debt. Two lines reading €0 would be furniture on the
+  // screen that gets looked at most.
+  const composition = parts.filter(
+    (part) => part.value !== 0 || (part.label !== 'Property' && part.label !== 'Owed'),
+  );
+  const largest = Math.max(...composition.map((part) => Math.abs(part.value)), 1);
 
   return (
-    <>
+    <Page error={error}>
+      <div className="money">
+        <section className="card worth">
+          <h2>Net worth</h2>
+          <p className="figure hero">{money(overview.netWorthBase)}</p>
+
+          <ul className="parts">
+            {composition.map((part) => (
+              <li key={part.label}>
+                <span>{part.label}</span>
+                <span className="part-track">
+                  <span
+                    style={{ width: `${(Math.abs(part.value) / largest) * 100}%`, background: part.colour }}
+                  />
+                </span>
+                <span className="amount">{money(part.value)}</span>
+              </li>
+            ))}
+          </ul>
+
+          {overview.hasUnpricedHoldings && (
+            <p className="muted">
+              Short by any holding with no price yet. Refresh prices under Own and owe.
+            </p>
+          )}
+          {overview.assetsBase !== 0 && (
+            <p className="muted">Property is held flat, with no appreciation assumed.</p>
+          )}
+        </section>
+
+        {/* What is in each pot, on the screen that gets looked at. Pressing one
+            goes to where it can be changed. */}
+        <section className="card">
+          <h2>Accounts</h2>
+
+          {overview.accounts.length === 0 ? (
+            <p className="empty">
+              None yet. <a href={href('finance', 'assets')}>Add the first one</a>.
+            </p>
+          ) : (
+            <ul className="links">
+              {overview.accounts.map((account) => (
+                <li key={account.id}>
+                  <a href={href('finance', 'assets', account.id)}>
+                    <span className="grow">
+                      {account.name}
+                      {account.maturingBase !== 0 && (
+                        <small>
+                          {money(account.maturingBase)} maturing
+                          {account.nextMaturityOn !== null && ` ${shortDate(account.nextMaturityOn)}`}
+                        </small>
+                      )}
+                    </span>
+                    <span className="amount">{money(account.valueBase)}</span>
+                    <ChevronRight />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <div className="stack">
+          <section className="card">
+            <h2>A typical month</h2>
+            <p className="figure">{money(monthlyNet)}</p>
+            <p className="muted">
+              {money(overview.monthlyIncomeBase)} in, {money(overview.monthlyExpenseBase)} out
+              {owing > 0 && `, payments on ${owing} debt${owing === 1 ? '' : 's'} included`}
+            </p>
+          </section>
+
+          <FinanceTargets targets={overview.targets} baseCurrency={currency} onChanged={reload} fail={fail} />
+        </div>
+      </div>
+
       {/* One filter row above everything it scopes, not a control per card. */}
-      <div className="toolbar">
-        <div className="seg">
+      <div className="filters">
+        <h2>Looking ahead</h2>
+
+        <div className="segments" role="group" aria-label="How far ahead">
           {HORIZONS.map((h) => (
-            <button
-              key={h.months}
-              type="button"
-              className={h.months === months ? 'tab selected' : 'tab'}
-              onClick={() => setHorizon(h.months)}
-            >
+            <button key={h.months} type="button" aria-pressed={h.months === months} onClick={() => setHorizon(h.months)}>
               {h.label}
             </button>
           ))}
         </div>
 
-        <label className="growth">
-          Assumed return
+        <label className="inline">
+          Assumed return, % a year
           <input
             type="number"
             step="0.5"
             value={growth}
             onChange={(e) => setGrowthRate(Number(e.target.value))}
           />
-          % a year
         </label>
       </div>
 
-      {error && <p className="error">{error}</p>}
-
-      {/* Stat tiles, not a chart: these are single numbers and a chart of one
-          number is the commonest way to miss the point. */}
-      <div className="tiles">
-        <section className="card tile">
-          <h2>Net worth</h2>
-          <p className="figure">{money(overview.netWorthBase)}</p>
-          {overview.hasUnpricedHoldings && (
-            <p className="muted">Short by any holding with no price yet — press Refresh prices.</p>
+      <div className="charts">
+        <section className="card">
+          <h2>Net worth, projected</h2>
+          {points === null ? (
+            <p className="empty">Loading…</p>
+          ) : (
+            <>
+              <NetWorthChart points={points} targets={overview.targets} currency={currency} />
+              <p className="muted">
+                {growth === 0
+                  ? 'Holdings held flat at their last price.'
+                  : `Holdings assumed to return ${growth}% a year.`}{' '}
+                Deposits use their actual rate.
+                {overview.debtsBase !== 0 &&
+                  ' What you owe hangs below the axis; the pale line is the difference.'}
+              </p>
+            </>
           )}
         </section>
 
-        <section className="card tile">
-          <h2>Cash</h2>
-          <p className="figure">{money(overview.cashBase)}</p>
-          <p className="muted">
-            Across {overview.accounts.length} account{overview.accounts.length === 1 ? '' : 's'},
-            from the ledger.
-          </p>
-        </section>
-
-        <section className="card tile">
-          <h2>Deposits</h2>
-          <p className="figure">{money(overview.depositsBase)}</p>
-        </section>
-
-        <section className="card tile">
-          <h2>Holdings</h2>
-          <p className="figure">{money(overview.stocksBase)}</p>
-        </section>
-
-        {/* Only once there is a debt. Two tiles reading €0 would be furniture
-            on the screen that gets looked at most. */}
-        {overview.assetsBase !== 0 && (
-          <section className="card tile">
-            <h2>Property</h2>
-            <p className="figure">{money(overview.assetsBase)}</p>
-            <p className="muted">Held flat — no appreciation assumed.</p>
-          </section>
-        )}
-
-        {overview.debtsBase !== 0 && (
-          <section className="card tile">
-            <h2>Owed</h2>
-            <p className="figure">−{money(overview.debtsBase)}</p>
-            <p className="muted">
-              Across {overview.debts.filter((d) => d.outstandingBase > 0).length} debt
-              {overview.debts.filter((d) => d.outstandingBase > 0).length === 1 ? '' : 's'}, already
-              taken off net worth.
-            </p>
-          </section>
-        )}
-
-        <section className="card tile">
-          <h2>A typical month</h2>
-          <p className="figure">{money(monthlyNet)}</p>
-          <p className="muted">
-            {money(overview.monthlyIncomeBase)} in, {money(overview.monthlyExpenseBase)} out
-          </p>
+        <section className="card">
+          <h2>Money in and out</h2>
+          {points === null ? (
+            <p className="empty">Loading…</p>
+          ) : (
+            <>
+              <CashFlowChart points={points} currency={currency} />
+              <p className="muted">Left of the dashed line is the ledger; right of it is the forecast.</p>
+              <ProjectionTable points={points} currency={currency} />
+            </>
+          )}
         </section>
       </div>
-
-      {/* What is in each pot, on the screen that gets looked at. Editing them
-          lives on the Accounts tab; this is the read. */}
-      {overview.accounts.length > 0 && (
-        <section className="card">
-          <h2>Accounts</h2>
-          <ul>
-            {overview.accounts.map((account) => (
-              <li key={account.id}>
-                <span className="title">
-                  {account.name}
-                  <span className="kind">{ACCOUNT_KIND_LABELS[account.kind]}</span>
-                </span>
-                <span className="notes">
-                  {account.holdingsBase !== 0 &&
-                    `${money(account.balanceBase)} cash · ${money(account.holdingsBase)} in shares`}
-                  {account.maturingBase !== 0 &&
-                    ` · ${money(account.maturingBase)} maturing${
-                      account.nextMaturityOn === null ? '' : ` ${account.nextMaturityOn}`
-                    }`}
-                </span>
-                <span className="figure-small">{money(account.valueBase)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="card">
-        <h2>Net worth, projected</h2>
-        {points === null ? (
-          <p className="empty">Loading…</p>
-        ) : (
-          <>
-            <NetWorthChart points={points} targets={overview.targets} currency={currency} />
-            <p className="muted">
-              {growth === 0
-                ? 'Holdings held flat at their last price.'
-                : `Holdings assumed to return ${growth}% a year.`}{' '}
-              Deposits use their actual rate.
-              {overview.debtsBase !== 0 &&
-                ' What you owe hangs below the axis; the pale line is the difference.'}
-            </p>
-          </>
-        )}
-      </section>
-
-      <section className="card">
-        <h2>Money in and out</h2>
-        {points === null ? (
-          <p className="empty">Loading…</p>
-        ) : (
-          <>
-            <CashFlowChart points={points} currency={currency} />
-            <p className="muted">Left of the dashed line is the ledger; right of it is the forecast.</p>
-            <ProjectionTable points={points} currency={currency} />
-          </>
-        )}
-      </section>
-    </>
+    </Page>
   );
 }

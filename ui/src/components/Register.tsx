@@ -32,7 +32,7 @@ export default function Register({ onSignedIn, onCancel }: { onSignedIn: () => v
   }
 
   return (
-    <form className="card login" onSubmit={submit}>
+    <form className="card sign-in" onSubmit={submit}>
       <label>
         Email
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
@@ -60,7 +60,7 @@ export default function Register({ onSignedIn, onCancel }: { onSignedIn: () => v
         {busy ? 'Creating account…' : 'Create account'}
       </button>
 
-      <p className="switch">
+      <p className="muted">
         Already have an account?{' '}
         <button type="button" className="link" onClick={onCancel}>
           Sign in

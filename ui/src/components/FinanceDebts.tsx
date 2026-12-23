@@ -1,21 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  createDebt,
-  createDebtPayment,
-  deleteDebt,
-  deleteDebtPayment,
-  getFinanceOverview,
-} from '../api';
-import { useApiError } from '../hooks';
+import { useState } from 'react';
+import { Banknote, Trash2 } from 'lucide-react';
+import { createDebt, createDebtPayment, deleteDebt, deleteDebtPayment } from '../api';
+import { money, monthLabel, shortDate, todayIso } from '../format';
+import { useBusy } from '../hooks';
+import { confirmFirst } from '../ui/confirm';
+import { FormSheet } from '../ui/Sheet';
 import type { Account, Currency, Debt } from '../types';
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-/** ISO dates and ISO months both compare as strings. */
-const monthOf = (date: string) => date.slice(0, 7);
-
-const monthLabel = (month: string) =>
-  new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+import type { AssetDetailProps } from './FinanceAssets';
 
 /**
  * The gap between the contract and the projection, in words. This is the number
@@ -27,8 +18,8 @@ const earlyBy = (endsOn: string | null, paidOffOn: string | null) => {
     return null;
   }
 
-  const end = new Date(`${monthOf(endsOn)}-01T00:00:00`);
-  const off = new Date(`${monthOf(paidOffOn)}-01T00:00:00`);
+  const end = new Date(`${endsOn.slice(0, 7)}-01T00:00:00`);
+  const off = new Date(`${paidOffOn.slice(0, 7)}-01T00:00:00`);
   const months = (end.getFullYear() - off.getFullYear()) * 12 + end.getMonth() - off.getMonth();
 
   if (months <= 0) {
@@ -78,274 +69,201 @@ const monthsBetween = (from: string, to: string) => {
   return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() + 1;
 };
 
-export default function FinanceDebts({ onUnauthorized }: { onUnauthorized: () => void }) {
-  const { error, setError, fail } = useApiError(onUnauthorized);
-  const [debts, setDebts] = useState<Debt[] | null>(null);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [currencies, setCurrencies] = useState<Currency[]>([]);
-  const [baseCurrency, setBaseCurrency] = useState('EUR');
-  const [asOf, setAsOf] = useState(today());
-  const [adding, setAdding] = useState(false);
-  const [payingId, setPayingId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+/**
+ * Nothing owed means one of two opposite things. A mortgage signed next June
+ * owes nothing in March either, and calling that "Cleared" would be the most
+ * cheerful wrong label on the page.
+ */
+export const debtState = (debt: Debt, asOf: string) =>
+  debt.startsOn > asOf ? 'upcoming' : debt.outstanding === 0 ? 'cleared' : 'running';
 
-  const reload = useCallback(
-    () =>
-      getFinanceOverview()
-        .then((o) => {
-          setDebts(o.debts);
-          setAccounts(o.accounts);
-          setCurrencies(o.currencies);
-          setBaseCurrency(o.baseCurrency);
-          setAsOf(o.today);
-        })
-        .catch(fail),
-    [fail],
-  );
+export function DebtDetail({ item: debt, overview, onChanged, onDeleted, fail }: AssetDetailProps<Debt>) {
+  const { busy, run } = useBusy(fail);
+  const [paying, setPaying] = useState(false);
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const { accounts, baseCurrency } = overview;
+  const state = debtState(debt, overview.today);
+  const early = earlyBy(debt.endsOn, debt.paidOffOn);
+  const downFrom = accounts.find((a) => a.id === debt.downPaymentAccountId);
+  const landsIn = accounts.find((a) => a.id === debt.disbursesToAccountId);
 
-  async function onDelete(debt: Debt) {
-    if (!window.confirm(`Delete "${debt.name}"? Its overpayments go with it.`)) {
-      return;
-    }
-
-    setBusyId(debt.id);
-    setError(null);
-
-    try {
-      await deleteDebt(debt.id);
-      await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
+  async function onDelete() {
+    if (await confirmFirst(`Delete "${debt.name}"? Its overpayments go with it.`)) {
+      run('delete', async () => {
+        await deleteDebt(debt.id);
+        await onDeleted();
+      });
     }
   }
 
   async function onDeletePayment(id: string) {
-    if (!window.confirm('Remove this payment? The payoff date moves back out.')) {
-      return;
-    }
-
-    setBusyId(id);
-    setError(null);
-
-    try {
-      await deleteDebtPayment(id);
-      await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
+    if (await confirmFirst('Remove this payment? The payoff date moves back out.', 'Remove')) {
+      run(id, async () => {
+        await deleteDebtPayment(id);
+        await onChanged();
+      });
     }
   }
-
-  if (!debts) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
-
-  const money = (value: number, currency: string) =>
-    new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">
-          A debt pays itself: the monthly payment shows up in the projection until the balance
-          clears, so do not also add it as a recurring expense.
+    <article className="detail">
+      <header className="detail-head">
+        <h2>{debt.name}</h2>
+        <p className="figure">
+          {state === 'upcoming'
+            ? `Starts ${shortDate(debt.startsOn)}`
+            : state === 'cleared'
+              ? 'Cleared'
+              : `${money(debt.outstanding, debt.currency, 0)} owed`}
         </p>
-        <button type="button" onClick={() => setAdding(true)}>
-          Add debt
-        </button>
+
+        <div className="actions">
+          {/* Offered on a debt not taken out yet too: dating a chunk in the
+              future is how you try one on before committing to it. */}
+          {state !== 'cleared' && (
+            <button type="button" onClick={() => setPaying(true)}>
+              <Banknote /> Pay off a chunk
+            </button>
+          )}
+          <button type="button" className="danger" disabled={busy !== null} onClick={onDelete}>
+            <Trash2 /> Delete
+          </button>
+        </div>
+      </header>
+
+      {/* The two dates together, because the distance between them is the entire
+          argument for making an overpayment. */}
+      <div className="callout">
+        {debt.paidOffOn === null ? (
+          <p className="late">
+            This payment never clears the balance: the interest outruns it. Raise it, or check whether the rate is a
+            yearly percentage.
+          </p>
+        ) : (
+          <p>
+            Paid off in <strong>{monthLabel(debt.paidOffOn)}</strong>
+            {early !== null && `, ${early}`}.
+            {debt.endsOn !== null && <span className="muted"> The contract runs to {monthLabel(debt.endsOn)}.</span>}
+          </p>
+        )}
       </div>
 
-      {error && <p className="error">{error}</p>}
+      <dl className="facts">
+        <div>
+          <dt>Borrowed</dt>
+          <dd>
+            {money(debt.principal, debt.currency, 0)} at {debt.annualRate}%
+          </dd>
+        </div>
+        <div>
+          <dt>Payment</dt>
+          <dd>
+            {money(debt.payment, debt.currency, 0)} a month from {shortDate(debt.startsOn)}
+          </dd>
+        </div>
+        {debt.interestRemainingBase > 0 && (
+          <div>
+            <dt>Interest still to pay</dt>
+            <dd>{money(debt.interestRemainingBase, baseCurrency, 0)}</dd>
+          </div>
+        )}
+        {debt.balloonBase > 0 && (
+          <div>
+            <dt>Left when the contract ends</dt>
+            <dd>{money(debt.balloonBase, baseCurrency, 0)}, a residual somebody has to settle</dd>
+          </div>
+        )}
+        {debt.assetValue !== null && (
+          <div>
+            <dt>{state === 'upcoming' ? 'Buys' : 'Bought'}</dt>
+            <dd>
+              Something worth {money(debt.assetValue, debt.currency, 0)}, held flat in the projection
+              {state === 'upcoming' && '. Neither it nor the debt counts until then'}
+            </dd>
+          </div>
+        )}
+        {downFrom !== undefined && (
+          <div>
+            <dt>Down payment</dt>
+            <dd>
+              {money(debt.downPayment ?? 0, debt.currency, 0)} out of {downFrom.name}
+            </dd>
+          </div>
+        )}
+        {landsIn !== undefined && (
+          <div>
+            <dt>Borrowing lands in</dt>
+            <dd>{landsIn.name}</dd>
+          </div>
+        )}
+      </dl>
 
-      {adding && (
-        <DebtForm
-          accounts={accounts}
-          currencies={currencies}
-          baseCurrency={baseCurrency}
-          onSaved={() => {
-            setAdding(false);
-            reload();
-          }}
-          onCancel={() => setAdding(false)}
-          onError={fail}
-        />
-      )}
-
-      {debts.length === 0 ? (
-        <p className="empty">Nothing owed.</p>
-      ) : (
-        debts.map((debt) => {
-          // Nothing owed means one of two opposite things. A mortgage signed
-          // next June owes nothing in March either, and calling that "Cleared"
-          // would be the most cheerful wrong label on the page.
-          const started = debt.startsOn <= asOf;
-          const cleared = started && debt.outstanding === 0;
-          const early = earlyBy(debt.endsOn, debt.paidOffOn);
-          const downFrom = accounts.find((a) => a.id === debt.downPaymentAccountId);
-          const landsIn = accounts.find((a) => a.id === debt.disbursesToAccountId);
-
-          return (
-            <section className="card" key={debt.id}>
-              <h2>
-                {debt.name}
-                <span className="kind">
-                  {!started
-                    ? `Starts ${debt.startsOn}`
-                    : cleared
-                      ? 'Cleared'
-                      : money(debt.outstanding, debt.currency)}
+      {debt.payments.length > 0 && (
+        <section className="block">
+          <h3>Paid off early</h3>
+          <ul className="rows">
+            {debt.payments.map((payment) => (
+              <li key={payment.id}>
+                <span className="grow">
+                  {money(payment.amount, debt.currency, 0)} off the principal
+                  {payment.note !== null && <small>{payment.note}</small>}
                 </span>
-              </h2>
-
-              <p className="notes">
-                {money(debt.principal, debt.currency)} borrowed at {debt.annualRate}% ·{' '}
-                {money(debt.payment, debt.currency)} a month from {debt.startsOn}
-              </p>
-
-              {/* The two dates side by side, because the distance between them
-                  is the entire argument for making an overpayment. */}
-              <p className="notes">
-                {debt.paidOffOn === null ? (
-                  <>
-                    This payment never clears the balance — the interest outruns it. Raise it, or
-                    check whether the rate is a yearly percentage.
-                  </>
-                ) : (
-                  <>
-                    Paid off {monthLabel(monthOf(debt.paidOffOn))}
-                    {debt.endsOn !== null && ` · contract runs to ${monthLabel(monthOf(debt.endsOn))}`}
-                    {early !== null && <span className="tag">{early}</span>}
-                  </>
-                )}
-              </p>
-
-              {debt.interestRemainingBase > 0 && (
-                <p className="notes">
-                  {money(debt.interestRemainingBase, baseCurrency)} of interest still to pay from
-                  here.
-                </p>
-              )}
-
-              {debt.balloonBase > 0 && (
-                <p className="notes">
-                  {money(debt.balloonBase, baseCurrency)} still standing when the contract ends — a
-                  residual somebody has to settle.
-                </p>
-              )}
-
-              {debt.assetValue !== null && (
-                <p className="notes">
-                  {started ? 'Bought' : 'Buys'} something worth{' '}
-                  {money(debt.assetValue, debt.currency)}, held flat in the projection.
-                  {!started && ' Neither it nor the debt counts until then.'}
-                </p>
-              )}
-
-              {(downFrom !== undefined || landsIn !== undefined) && (
-                <p className="notes">
-                  {downFrom !== undefined &&
-                    `${money(debt.downPayment ?? 0, debt.currency)} down out of ${downFrom.name}`}
-                  {downFrom !== undefined && landsIn !== undefined && ' · '}
-                  {landsIn !== undefined && `borrowing lands in ${landsIn.name}`}
-                </p>
-              )}
-
-              {debt.payments.length > 0 && (
-                <ul>
-                  {debt.payments.map((payment) => (
-                    <li key={payment.id}>
-                      <span className="title">{money(payment.amount, debt.currency)} off the principal</span>
-                      <span className="notes">
-                        {payment.paidOn}
-                        {payment.note !== null && ` · ${payment.note}`}
-                      </span>
-                      <span className="actions">
-                        <button
-                          type="button"
-                          className="danger"
-                          disabled={busyId === payment.id}
-                          onClick={() => onDeletePayment(payment.id)}
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {payingId === debt.id && (
-                <PaymentForm
-                  debt={debt}
-                  accounts={accounts}
-                  onSaved={() => {
-                    setPayingId(null);
-                    reload();
-                  }}
-                  onCancel={() => setPayingId(null)}
-                  onError={fail}
-                />
-              )}
-
-              <div className="actions">
-                {/* Offered on a debt not taken out yet too: dating a chunk in
-                    the future is how you try one on before committing to it. */}
-                {!cleared && payingId !== debt.id && (
-                  <button type="button" onClick={() => setPayingId(debt.id)}>
-                    Pay off a chunk
-                  </button>
-                )}
+                <span className="muted">{shortDate(payment.paidOn)}</span>
                 <button
                   type="button"
-                  className="danger"
-                  disabled={busyId === debt.id}
-                  onClick={() => onDelete(debt)}
+                  className="ghost icon"
+                  aria-label="Remove payment"
+                  title="Remove payment"
+                  disabled={busy !== null}
+                  onClick={() => onDeletePayment(payment.id)}
                 >
-                  Delete
+                  <Trash2 />
                 </button>
-              </div>
-            </section>
-          );
-        })
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-    </>
+
+      {paying && (
+        <PaymentForm
+          debt={debt}
+          accounts={accounts}
+          onSaved={async () => {
+            setPaying(false);
+            await onChanged();
+          }}
+          onCancel={() => setPaying(false)}
+        />
+      )}
+    </article>
   );
 }
 
-function DebtForm({
+export function DebtForm({
   accounts,
   currencies,
   baseCurrency,
   onSaved,
   onCancel,
-  onError,
 }: {
   accounts: Account[];
   currencies: Currency[];
   baseCurrency: string;
-  onSaved: () => void;
+  onSaved: (id: string) => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   const [name, setName] = useState('');
   const [principal, setPrincipal] = useState('');
   const [currency, setCurrency] = useState(baseCurrency);
   const [annualRate, setAnnualRate] = useState('');
   const [payment, setPayment] = useState('');
-  const [startsOn, setStartsOn] = useState(today());
+  const [startsOn, setStartsOn] = useState(todayIso());
   const [endsOn, setEndsOn] = useState('');
   const [assetValue, setAssetValue] = useState('');
   const [downPayment, setDownPayment] = useState('');
   const [downPaymentAccountId, setDownPaymentAccountId] = useState('');
   const [disbursesToAccountId, setDisbursesToAccountId] = useState('');
-  const [saving, setSaving] = useState(false);
 
   // "A set amount until X date" is how anyone thinks about this, but the amount
   // that actually clears a balance by a date is an annuity nobody works out in
@@ -355,37 +273,28 @@ function DebtForm({
       ? null
       : annuityPayment(Number(principal), Number(annualRate || 0), monthsBetween(startsOn, endsOn));
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
+  async function submit() {
+    const { debt } = await createDebt({
+      name,
+      principal: Number(principal),
+      currency,
+      annualRate: Number(annualRate || 0),
+      payment: Number(payment),
+      startsOn,
+      endsOn: endsOn === '' ? null : endsOn,
+      assetValue: assetValue === '' ? null : Number(assetValue),
+      downPayment: downPayment === '' ? null : Number(downPayment),
+      downPaymentAccountId:
+        downPayment === '' || downPaymentAccountId === '' ? null : downPaymentAccountId,
+      disbursesToAccountId: disbursesToAccountId === '' ? null : disbursesToAccountId,
+      note: null,
+    });
 
-    try {
-      await createDebt({
-        name,
-        principal: Number(principal),
-        currency,
-        annualRate: Number(annualRate || 0),
-        payment: Number(payment),
-        startsOn,
-        endsOn: endsOn === '' ? null : endsOn,
-        assetValue: assetValue === '' ? null : Number(assetValue),
-        downPayment: downPayment === '' ? null : Number(downPayment),
-        downPaymentAccountId:
-          downPayment === '' || downPaymentAccountId === '' ? null : downPaymentAccountId,
-        disbursesToAccountId: disbursesToAccountId === '' ? null : disbursesToAccountId,
-        note: null,
-      });
-
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+    onSaved(debt.id);
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
+    <FormSheet title="New debt" onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           Name
@@ -530,19 +439,16 @@ function DebtForm({
       </div>
 
       <p className="muted">
+        A debt pays itself: the monthly payment shows up in the projection until the balance clears, so do not also
+        add it as a recurring expense.
+      </p>
+
+      <p className="muted">
         Naming accounts here moves the money on the first payment date. Leave them unset for a debt
         you already have — that cash moved long ago and is already in your balances.
       </p>
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }
 
@@ -551,46 +457,34 @@ function PaymentForm({
   accounts,
   onSaved,
   onCancel,
-  onError,
 }: {
   debt: Debt;
   accounts: Account[];
   onSaved: () => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   const [amount, setAmount] = useState('');
 
   // A chunk cannot land before the debt exists, and the server says so. For a
   // debt that starts next June, offering today's date would just be an error
   // waiting for the user to press Save.
-  const [paidOn, setPaidOn] = useState(debt.startsOn > today() ? debt.startsOn : today());
+  const [paidOn, setPaidOn] = useState(debt.startsOn > todayIso() ? debt.startsOn : todayIso());
   const [accountId, setAccountId] = useState('');
   const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
+  async function submit() {
+    await createDebtPayment(debt.id, {
+      amount: Number(amount),
+      paidOn,
+      accountId: accountId === '' ? null : accountId,
+      note: note === '' ? null : note,
+    });
 
-    try {
-      await createDebtPayment(debt.id, {
-        amount: Number(amount),
-        paidOn,
-        accountId: accountId === '' ? null : accountId,
-        note: note === '' ? null : note,
-      });
-
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+    onSaved();
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
+    <FormSheet title={`Pay a chunk off ${debt.name}`} onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           Off the principal
@@ -631,14 +525,6 @@ function PaymentForm({
         </label>
       </div>
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

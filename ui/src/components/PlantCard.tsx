@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Camera, Pencil, Search, Trash2 } from 'lucide-react';
 import {
   addPlantPhoto,
   completeTask,
@@ -9,9 +10,14 @@ import {
   deleteRecurrence,
   researchPlant,
 } from '../api';
+import { shortDate, todayIso } from '../format';
+import { useBusy } from '../hooks';
 import { prepare } from '../photo';
+import { confirmFirst } from '../ui/confirm';
+import { FormSheet } from '../ui/Sheet';
 import PlantPhotoImg from './PlantPhotoImg';
-import { PlantKinds, TaskStatus } from '../types';
+import TaskRow from './TaskRow';
+import { PlantKinds } from '../types';
 import type { Plant, PlantProfile, TaskItemStatus, TaskListItem } from '../types';
 
 /**
@@ -40,12 +46,11 @@ const CARE_FIELDS: { label: string; key: keyof PlantProfile }[] = [
   { label: 'Toxicity', key: 'toxicity' },
 ];
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 export default function PlantCard({
   plant,
   onChanged,
   onReload,
+  onDeleted,
   onEdit,
   fail,
 }: {
@@ -54,14 +59,15 @@ export default function PlantCard({
   onChanged: (plant: Plant) => void;
   /** For writes whose blast radius is wider than this card. */
   onReload: () => Promise<void>;
+  onDeleted: () => Promise<void>;
   onEdit: () => void;
   fail: (e: unknown) => void;
 }) {
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run } = useBusy(fail);
   const [asking, setAsking] = useState(false);
   const [description, setDescription] = useState(plant.description);
   const [selected, setSelected] = useState<string[] | null>(null);
-  const [sowOn, setSowOn] = useState(today());
+  const [sowOn, setSowOn] = useState(todayIso());
   const [sowSelected, setSowSelected] = useState<string[] | null>(null);
 
   const profile = plant.profile;
@@ -79,23 +85,14 @@ export default function PlantCard({
   const sowSteps = (sowing?.steps ?? []).filter((step) => !onTheBoard.has(step.title));
   const sowChosen = sowSelected ?? sowSteps.map((step) => step.title);
 
-  async function run(what: string, action: () => Promise<unknown>) {
-    setBusy(what);
-
-    try {
-      await action();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
+  // The sheet closes before the answer is in. A lookup searches the web and
+  // takes a while, and the rest of the app should not wait behind it.
+  async function lookUp() {
+    setAsking(false);
+    run('look', async () =>
+      onChanged(await researchPlant(plant.id, description.trim() === '' ? null : description.trim(), true)),
+    );
   }
-
-  const lookUp = () =>
-    run('look', async () => {
-      onChanged(await researchPlant(plant.id, description.trim() === '' ? null : description.trim(), true));
-      setAsking(false);
-    });
 
   const addPhoto = (file: File | undefined) => {
     if (file === undefined) {
@@ -111,7 +108,7 @@ export default function PlantCard({
       const { plant: saved } = await addPlantPhoto(plant.id, {
         imageBase64: captured.base64,
         mediaType: captured.mediaType,
-        takenOn: today(),
+        takenOn: todayIso(),
         stage: null,
         note: null,
       });
@@ -120,8 +117,8 @@ export default function PlantCard({
     });
   };
 
-  const removePhoto = (photoId: string, stage: string) => {
-    if (!window.confirm(`Delete this photo${stage === '' ? '' : ` ("${stage}")`}?`)) {
+  const removePhoto = async (photoId: string, stage: string) => {
+    if (!(await confirmFirst(`Delete this photo${stage === '' ? '' : ` ("${stage}")`}?`))) {
       return;
     }
 
@@ -167,8 +164,8 @@ export default function PlantCard({
       await onReload();
     });
 
-  const removeSchedule = (id: string, title: string) => {
-    if (!window.confirm(`Stop "${title}"? Its pending tasks go with it.`)) {
+  const removeSchedule = async (id: string, title: string) => {
+    if (!(await confirmFirst(`Stop "${title}"? Its pending tasks go with it.`, 'Stop it'))) {
       return;
     }
 
@@ -178,14 +175,14 @@ export default function PlantCard({
     });
   };
 
-  const remove = () => {
-    if (!window.confirm(`Delete "${plant.name}"? Its photos, care schedules and pending tasks go too.`)) {
+  const remove = async () => {
+    if (!(await confirmFirst(`Delete "${plant.name}"? Its photos, care schedules and pending tasks go too.`))) {
       return;
     }
 
     run('delete', async () => {
       await deletePlant(plant.id);
-      await onReload();
+      await onDeleted();
     });
   };
 
@@ -195,169 +192,182 @@ export default function PlantCard({
   const toggleStep = (title: string) =>
     setSowSelected(sowChosen.includes(title) ? sowChosen.filter((t) => t !== title) : [...sowChosen, title]);
 
+  const sowingFacts: [string, string | null][] = sowing
+    ? [
+        ['Sow', sowing.sowWindow === '' ? null : `${sowing.sowWindow}${sowing.startIndoors ? ', start indoors' : ''}`],
+        ['Depth', sowing.sowDepthMm === null ? null : `${sowing.sowDepthMm} mm`],
+        ['Spacing', sowing.spacingCm === null ? null : `${sowing.spacingCm} cm`],
+        ['Germinates in', sowing.germinationDays === null ? null : `${sowing.germinationDays} days`],
+        ['Harvest after', sowing.daysToHarvest === null ? null : `${sowing.daysToHarvest} days`],
+      ]
+    : [];
+
   return (
-    <section className="card plant">
-      <div className="note-head">
+    <article className="detail">
+      <header className="detail-head">
         <h2>
           {plant.name}
-          {seed && <span className="tag">seed packet</span>}
+          {seed && <span className="badge">Seed packet</span>}
         </h2>
 
-        <span className="actions">
-          {plant.location && <span className="due">{plant.location}</span>}
-          <button type="button" className="link" onClick={onEdit}>
-            Edit
-          </button>
-          <button type="button" className="link" disabled={busy !== null} onClick={remove}>
-            Delete
-          </button>
-        </span>
-      </div>
-
-      {(plant.species || plant.latinName) && (
-        <p className="species">
+        <p className="muted">
           {plant.species}
-          {plant.latinName && <em>{plant.species ? ` · ${plant.latinName}` : plant.latinName}</em>}
+          {plant.latinName && <em> {plant.latinName}</em>}
+          {plant.location && <span className="place">{plant.location}</span>}
         </p>
-      )}
+
+        <div className="actions">
+          <button type="button" disabled={busy !== null} onClick={() => setAsking(true)}>
+            <Search /> {busy === 'look' ? 'Looking it up…' : profile ? 'Look it up again' : 'Look it up'}
+          </button>
+          <button type="button" className="ghost" onClick={onEdit}>
+            <Pencil /> Edit
+          </button>
+          <button type="button" className="danger" disabled={busy !== null} onClick={remove}>
+            <Trash2 /> Delete
+          </button>
+        </div>
+      </header>
 
       {/* An identification the model was unsure of says so out loud. Guessing
           confidently is how a plant gets watered to death. */}
       {profile && profile.confidence !== '' && profile.confidence !== 'high' && (
-        <p className="notes">
-          <span className="guess">Best guess · {profile.confidence} confidence</span>
-          {profile.reasoning && ` — ${profile.reasoning}`}
+        <p className="callout">
+          <strong>Best guess, {profile.confidence} confidence.</strong>
+          {profile.reasoning && ` ${profile.reasoning}`}
         </p>
       )}
 
-      {profile ? (
-        <>
-          {profile.summary && <p>{profile.summary}</p>}
+      {/* What to do about it comes before what to know about it: this gets
+          opened with a watering can in hand. */}
+      <section className="block">
+        <h3>To do</h3>
 
-          <dl className="care">
-            {CARE_FIELDS.filter((field) => (profile[field.key] as string) !== '').map((field) => (
-              <div key={field.key}>
-                <dt>{field.label}</dt>
-                <dd>{profile[field.key] as string}</dd>
-              </div>
+        {plant.tasks.length === 0 ? (
+          <p className="empty">Nothing on the board.</p>
+        ) : (
+          <ul className="tasks">
+            {plant.tasks.map((task) => (
+              <TaskRow key={task.id} task={task} today={todayIso()} busy={busy !== null} dated onComplete={complete} />
             ))}
-          </dl>
+          </ul>
+        )}
+      </section>
 
-          {profile.commonProblems.length > 0 && (
-            <>
-              <h3>Watch for</h3>
-              <ul className="problems">
-                {profile.commonProblems.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </>
-      ) : (
-        <p className="empty">Not looked up yet.</p>
-      )}
+      <section className="block">
+        <header>
+          <h3>Photos</h3>
 
-      {plant.notes.trim() !== '' && <p className="notes">{plant.notes}</p>}
+          {/* A label rather than a button, because only a file input opens the
+              camera — it is styled to look like the button it stands in for. */}
+          <label className="file-button">
+            <Camera /> {busy === 'photo' ? 'Reading the photo…' : 'Add photo'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              disabled={busy !== null}
+              onChange={(e) => {
+                addPhoto(e.target.files?.[0]);
+                // Cleared so photographing the same thing twice still fires.
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </header>
 
-      <h3>
-        Photos <span className="count">{plant.photos.length}</span>
-      </h3>
+        {plant.photos.length === 0 ? (
+          <p className="empty">No photos yet. Each one is a stage: it gets read and labelled.</p>
+        ) : (
+          <div className="stages">
+            {plant.photos.map((photo) => (
+              <figure key={photo.id}>
+                <PlantPhotoImg photoId={photo.id} alt={photo.stage} />
+                <button
+                  type="button"
+                  className="ghost icon"
+                  aria-label={`Delete photo ${photo.stage}`}
+                  title="Delete photo"
+                  disabled={busy !== null}
+                  onClick={() => removePhoto(photo.id, photo.stage)}
+                >
+                  <Trash2 />
+                </button>
+                <figcaption>
+                  {photo.stage === '' ? 'Unlabelled' : photo.stage}
+                  <small>{shortDate(photo.takenOn)}</small>
+                  {photo.note && <small>{photo.note}</small>}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+      </section>
 
-      <div className="stages">
-        {plant.photos.map((photo) => (
-          <figure key={photo.id}>
-            <PlantPhotoImg photoId={photo.id} alt={photo.stage} />
-            <figcaption>
-              <span className="title">{photo.stage === '' ? 'Unlabelled' : photo.stage}</span>
-              <span className="due">{photo.takenOn}</span>
-              {photo.note && <small className="notes">{photo.note}</small>}
-              <button
-                type="button"
-                className="link"
-                disabled={busy !== null}
-                onClick={() => removePhoto(photo.id, photo.stage)}
-              >
-                Delete
-              </button>
-            </figcaption>
-          </figure>
-        ))}
+      <section className="block">
+        <h3>Care</h3>
 
-        {plant.photos.length === 0 && <p className="empty">No photos yet.</p>}
-      </div>
+        {profile ? (
+          <>
+            {profile.summary && <p>{profile.summary}</p>}
 
-      <div className="actions">
-        {/* A label rather than a button, because only a file input opens the
-            camera — it is styled to look like the button it stands in for. */}
-        <label className="file-button">
-          {busy === 'photo' ? 'Reading the photo…' : 'Add photo'}
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            disabled={busy !== null}
-            onChange={(e) => {
-              addPhoto(e.target.files?.[0]);
-              // Cleared so photographing the same thing twice still fires.
-              e.target.value = '';
-            }}
-          />
-        </label>
+            <dl className="facts">
+              {CARE_FIELDS.filter((field) => (profile[field.key] as string) !== '').map((field) => (
+                <div key={field.key}>
+                  <dt>{field.label}</dt>
+                  <dd>{profile[field.key] as string}</dd>
+                </div>
+              ))}
+            </dl>
 
-        <span className="notes">Each photo is a stage — it gets read and labelled.</span>
-      </div>
+            {profile.commonProblems.length > 0 && (
+              <details>
+                <summary>Watch for</summary>
+                <ul className="bullets">
+                  {profile.commonProblems.map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        ) : (
+          <p className="empty">Not looked up yet.</p>
+        )}
+
+        {plant.notes.trim() !== '' && <p className="own-note">{plant.notes}</p>}
+
+        {plant.researchedAt && (
+          <p className="muted">
+            Looked up {shortDate(plant.researchedAt)}
+            {plant.researchModel && ` by ${plant.researchModel}`}
+          </p>
+        )}
+      </section>
 
       {sowing && (
-        <>
+        <section className="block">
           <h3>Sowing</h3>
 
-          <dl className="care">
-            {sowing.sowWindow !== '' && (
-              <div>
-                <dt>Sow</dt>
-                <dd>
-                  {sowing.sowWindow}
-                  {sowing.startIndoors && ' · start indoors'}
-                </dd>
-              </div>
-            )}
-            {sowing.sowDepthMm !== null && (
-              <div>
-                <dt>Depth</dt>
-                <dd>{sowing.sowDepthMm} mm</dd>
-              </div>
-            )}
-            {sowing.spacingCm !== null && (
-              <div>
-                <dt>Spacing</dt>
-                <dd>{sowing.spacingCm} cm</dd>
-              </div>
-            )}
-            {sowing.germinationDays !== null && (
-              <div>
-                <dt>Germinates in</dt>
-                <dd>{sowing.germinationDays} days</dd>
-              </div>
-            )}
-            {sowing.daysToHarvest !== null && (
-              <div>
-                <dt>Harvest after</dt>
-                <dd>{sowing.daysToHarvest} days</dd>
-              </div>
-            )}
+          <dl className="facts">
+            {sowingFacts
+              .filter(([, value]) => value !== null)
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
           </dl>
 
-          {sowing.method && <p className="notes">{sowing.method}</p>}
-          {sowing.notes && <p className="notes">{sowing.notes}</p>}
+          {sowing.method && <p>{sowing.method}</p>}
+          {sowing.notes && <p className="muted">{sowing.notes}</p>}
 
           {sowSteps.length > 0 && (
-            <div className="suggested">
-              <p className="notes">
-                The plan, counted from the day you sow. Nothing is dated until you pick that day.
-              </p>
+            <div className="offer">
+              <p>The plan, counted from the day you sow. Nothing is dated until you pick that day.</p>
 
-              <ul>
+              <ul className="rows">
                 {sowSteps.map((step) => (
                   <li key={step.title}>
                     <label className="checkbox">
@@ -366,20 +376,18 @@ export default function PlantCard({
                         checked={sowChosen.includes(step.title)}
                         onChange={() => toggleStep(step.title)}
                       />
-                      <span className="title">
+                      <span className="grow">
                         {step.title}
-                        {step.notes && <small className="notes">{step.notes}</small>}
+                        {step.notes && <small>{step.notes}</small>}
                       </span>
                     </label>
-                    <span className="due">
-                      {step.dayOffset === 0 ? 'sowing day' : `day ${step.dayOffset}`}
-                    </span>
+                    <span className="muted">{step.dayOffset === 0 ? 'Sowing day' : `Day ${step.dayOffset}`}</span>
                   </li>
                 ))}
               </ul>
 
               <div className="actions">
-                <label className="sow-date">
+                <label className="inline">
                   Sowing on
                   <input type="date" value={sowOn} onChange={(e) => setSowOn(e.target.value)} />
                 </label>
@@ -390,140 +398,93 @@ export default function PlantCard({
               </div>
             </div>
           )}
-        </>
+        </section>
       )}
 
-      <h3>Care schedule</h3>
+      <section className="block">
+        <h3>Schedule</h3>
 
-      {plant.recurrences.length === 0 ? (
-        <p className="empty">Nothing scheduled.</p>
-      ) : (
-        <ul>
-          {plant.recurrences.map((recurrence) => (
-            <li key={recurrence.id}>
-              <span className="title">
-                {recurrence.title}
-                {!recurrence.isActive && <span className="paused"> paused</span>}
-              </span>
-              {/* This tab only ever makes interval schedules, but the Recurring
-                  tab can turn one into a day-of-week rule after the fact. */}
-              <span className="due">
-                {recurrence.intervalDays === null ? 'custom schedule' : `every ${recurrence.intervalDays} days`}
-              </span>
-              <span className="actions">
+        {plant.recurrences.length === 0 ? (
+          <p className="empty">Nothing scheduled.</p>
+        ) : (
+          <ul className="rows">
+            {plant.recurrences.map((recurrence) => (
+              <li key={recurrence.id} className={recurrence.isActive ? undefined : 'paused'}>
+                <span className="grow">
+                  {recurrence.title}
+                  {/* This only ever makes interval schedules, but Recurring can
+                      turn one into a day-of-week rule after the fact. */}
+                  <small>
+                    {!recurrence.isActive && 'Paused. '}
+                    {recurrence.intervalDays === null ? 'Custom schedule' : `Every ${recurrence.intervalDays} days`}
+                  </small>
+                </span>
                 <button
                   type="button"
-                  className="link"
+                  className="ghost"
                   disabled={busy !== null}
                   onClick={() => removeSchedule(recurrence.id, recurrence.title)}
                 >
                   Stop
                 </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {suggested.length > 0 && (
-        <div className="suggested">
-          <p className="notes">Suggested — nothing is scheduled until you say so.</p>
-
-          <ul>
-            {suggested.map((care) => (
-              <li key={care.title}>
-                <label className="checkbox">
-                  <input type="checkbox" checked={chosen.includes(care.title)} onChange={() => toggle(care.title)} />
-                  <span className="title">
-                    {care.title}
-                    {care.notes && <small className="notes">{care.notes}</small>}
-                  </span>
-                </label>
-                <span className="due">every {care.intervalDays} days</span>
               </li>
             ))}
           </ul>
-
-          <div className="actions">
-            <button type="button" disabled={busy !== null || chosen.length === 0} onClick={addSchedule}>
-              {busy === 'schedule' ? 'Adding…' : 'Add to schedule'}
-            </button>
-            <span className="notes">Late means later: the next one counts from when you actually do it.</span>
-          </div>
-        </div>
-      )}
-
-      <h3>
-        Coming up <span className="count">{plant.tasks.length}</span>
-      </h3>
-
-      {plant.tasks.length === 0 ? (
-        <p className="empty">Nothing on the board.</p>
-      ) : (
-        <ul>
-          {plant.tasks.map((task) => (
-            <li key={task.id}>
-              <span className="title">{task.title}</span>
-              <span className="due">{task.dueOn}</span>
-              <span className="actions">
-                <button type="button" disabled={busy !== null} onClick={() => complete(task, TaskStatus.Done)}>
-                  Done
-                </button>
-                <button
-                  type="button"
-                  className="ghost"
-                  disabled={busy !== null}
-                  onClick={() => complete(task, TaskStatus.Skipped)}
-                >
-                  Skip
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="actions">
-        <button type="button" className="ghost" disabled={busy !== null} onClick={() => setAsking(!asking)}>
-          {profile ? 'Look it up again' : 'Look it up'}
-        </button>
-
-        {plant.researchedAt && (
-          <span className="notes">
-            Looked up {new Date(plant.researchedAt).toLocaleDateString()}
-            {plant.researchModel && ` · ${plant.researchModel}`}
-          </span>
         )}
-      </div>
+
+        {suggested.length > 0 && (
+          <div className="offer">
+            <p>Suggested. Nothing is scheduled until you say so.</p>
+
+            <ul className="rows">
+              {suggested.map((care) => (
+                <li key={care.title}>
+                  <label className="checkbox">
+                    <input type="checkbox" checked={chosen.includes(care.title)} onChange={() => toggle(care.title)} />
+                    <span className="grow">
+                      {care.title}
+                      {care.notes && <small>{care.notes}</small>}
+                    </span>
+                  </label>
+                  <span className="muted">Every {care.intervalDays} days</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="actions">
+              <button type="button" disabled={busy !== null || chosen.length === 0} onClick={addSchedule}>
+                {busy === 'schedule' ? 'Adding…' : 'Add to schedule'}
+              </button>
+              <span className="muted">The next one counts from when you actually do it.</span>
+            </div>
+          </div>
+        )}
+      </section>
 
       {asking && (
-        <div className="ask">
+        <FormSheet
+          title={`Look up ${plant.name}`}
+          submitLabel={profile ? 'Ask again' : 'Look it up'}
+          onSubmit={lookUp}
+          onClose={() => setAsking(false)}
+        >
           <label>
             What do you know about it now?
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={3}
+              rows={5}
               maxLength={2000}
               placeholder="It flowered — small white flowers, and the leaves have holes in them."
             />
-            <small className="notes">
+            <small>
               {plant.photos.length > 0
                 ? 'Your newest photo goes with the question.'
                 : 'Add a photo first and it will be looked at too.'}
             </small>
           </label>
-
-          <div className="actions">
-            <button type="button" disabled={busy !== null} onClick={lookUp}>
-              {busy === 'look' ? 'Looking it up…' : 'Ask again'}
-            </button>
-            <button type="button" className="link" onClick={() => setAsking(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        </FormSheet>
       )}
-    </section>
+    </article>
   );
 }

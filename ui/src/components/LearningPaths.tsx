@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { getLearning } from '../api';
+import { countdown } from '../format';
 import { useApiError } from '../hooks';
-import GoalCard from './GoalCard';
+import { href, navigate, redirect, useRoute } from '../routes';
+import Page from '../ui/Page';
+import Split, { Item, ItemGroup } from '../ui/Split';
+import GoalCard, { progressOf } from './GoalCard';
 import GoalForm from './GoalForm';
+import { GOAL_STATUS_LABELS, TIER_LABELS } from '../types';
 import type { LearningGoal } from '../types';
+
+const LIST = href('learning', 'paths');
 
 export default function LearningPaths({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, setError, fail } = useApiError(onUnauthorized);
+  const { item } = useRoute();
   const [goals, setGoals] = useState<LearningGoal[] | null>(null);
   const [editing, setEditing] = useState<LearningGoal | 'new' | null>(null);
 
   // Credentials come back on the same call and are needed here for nothing —
-  // the Achieved pane reads them itself. Dropping them costs one field.
+  // their own view reads them itself. Dropping them costs one field.
   const reload = useCallback(
     () => getLearning().then(({ goals: loaded }) => setGoals(loaded)).catch(fail),
     [fail],
@@ -22,61 +31,100 @@ export default function LearningPaths({ onUnauthorized }: { onUnauthorized: () =
   }, [reload]);
 
   // The write already returned the whole goal. Swapping it in beats re-reading
-  // the list: a draft takes the better part of a minute, and the tab should not
-  // blank while one card catches up.
-  const replace = (saved: LearningGoal) =>
+  // the list: a draft takes the better part of a minute, and the screen should
+  // not blank while one path catches up.
+  const replace = (saved: LearningGoal) => {
+    setError(null);
     setGoals((current) => (current ?? []).map((goal) => (goal.id === saved.id ? saved : goal)));
+  };
 
-  async function saved() {
+  async function saved(goal: LearningGoal) {
     setEditing(null);
     setError(null);
 
     // Not replace(): a new goal is not in the list yet, and a re-tiered one
     // moves, since the list is ordered by tier.
     await reload();
+    navigate(href('learning', 'paths', goal.id));
   }
 
-  if (!goals) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+  const picked = goals?.find((goal) => goal.id === item);
+  const shown = picked ?? goals?.[0];
+  const tiers = [...new Set((goals ?? []).map((goal) => goal.tier))];
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">
-          Say where you want to get to and why. The path gets researched: the phases, the
+    <Page
+      error={error}
+      loading={goals === null}
+      actions={
+        <button type="button" onClick={() => setEditing('new')}>
+          <Plus /> Add path
+        </button>
+      }
+    >
+      {shown === undefined ? (
+        <p className="empty">
+          No paths yet. Say where you want to get to and why, and the path gets researched: the phases, the
           certifications worth sitting, what to study with, and projects to build.
         </p>
-        <button type="button" onClick={() => setEditing('new')}>
-          Add path
-        </button>
-      </div>
-
-      {error && <p className="error">{error}</p>}
-
-      {editing && (
-        <GoalForm
-          key={editing === 'new' ? 'new' : editing.id}
-          goal={editing === 'new' ? null : editing}
-          onSaved={saved}
-          onCancel={() => setEditing(null)}
-        />
-      )}
-
-      {goals.length === 0 ? (
-        <p className="empty">No paths yet.</p>
       ) : (
-        goals.map((goal) => (
+        <Split
+          open={picked !== undefined}
+          detailKey={shown.id}
+          backLabel="All paths"
+          onBack={() => navigate(LIST)}
+          list={tiers.map((tier) => (
+            <ItemGroup key={tier} title={TIER_LABELS[tier]}>
+              {goals!
+                .filter((goal) => goal.tier === tier)
+                .map((goal) => {
+                  const { done, total } = progressOf(goal);
+
+                  return (
+                    <Item
+                      key={goal.id}
+                      href={href('learning', 'paths', goal.id)}
+                      active={goal === shown}
+                      title={goal.title}
+                      sub={
+                        <>
+                          {total === 0 ? 'Nothing committed to yet' : `${done} of ${total} steps done`}
+                          {total > 0 && <progress value={done} max={total} />}
+                        </>
+                      }
+                      trail={
+                        goal.status !== 1
+                          ? GOAL_STATUS_LABELS[goal.status]
+                          : goal.daysUntilTarget !== null && (
+                              <span className={goal.daysUntilTarget < 0 ? 'late' : undefined}>
+                                {countdown(goal.daysUntilTarget)}
+                              </span>
+                            )
+                      }
+                    />
+                  );
+                })}
+            </ItemGroup>
+          ))}
+        >
           <GoalCard
-            key={goal.id}
-            goal={goal}
+            key={shown.id}
+            goal={shown}
             onChanged={replace}
             onReload={reload}
-            onEdit={() => setEditing(goal)}
+            onDeleted={async () => {
+              await reload();
+              redirect(LIST);
+            }}
+            onEdit={() => setEditing(shown)}
             fail={fail}
           />
-        ))
+        </Split>
       )}
-    </>
+
+      {editing && (
+        <GoalForm goal={editing === 'new' ? null : editing} onSaved={saved} onCancel={() => setEditing(null)} />
+      )}
+    </Page>
   );
 }

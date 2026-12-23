@@ -1,42 +1,46 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { completeTask, deleteTask, getDashboard } from '../api';
-import { useApiError, useDomains } from '../hooks';
+import { dayLabel, lateBy, longDay } from '../format';
+import { useApiError, useBusy, useDomains } from '../hooks';
+import { domainHue, hueStyle } from '../hues';
+import { href } from '../routes';
+import { confirmFirst } from '../ui/confirm';
+import Page from '../ui/Page';
 import TaskForm from './TaskForm';
-import { TaskStatus } from '../types';
-import type { DashboardLearning, Dashboard as DashboardData, TaskItemStatus, TaskListItem } from '../types';
+import TaskRow from './TaskRow';
+import type { DashboardLearning, Dashboard as DashboardData, DomainStreak, TaskItemStatus, TaskListItem } from '../types';
 
-const COLLAPSED_COUNT = 3;
+/** A bucket longer than this folds, so a bad week cannot push today off the wall. */
+const COLLAPSED_COUNT = 6;
 
 /**
- * What the learning tab has on the board, one row per path. Deliberately not a
- * Bucket: there is nothing to do to these here. A step is finished on its path,
- * where the outcome and the next step are, so every row is a way through to the
- * Learning tab and nothing else.
+ * What the learning section has on the board, one row per path. Deliberately
+ * not a bucket: there is nothing to do to these here. A step is finished on its
+ * path, where the outcome and the next step are, so every row is a way through
+ * to it and nothing else.
  */
-function LearningSection({ rows, today, onOpen }: { rows: DashboardLearning[]; today: string; onOpen: () => void }) {
+function LearningCard({ rows, today }: { rows: DashboardLearning[]; today: string }) {
   if (rows.length === 0) {
     return null;
   }
 
   return (
-    <section className="card learning-board">
-      <h2>
-        Learning <span className="count">{rows.length}</span>
-      </h2>
+    <section className="card" style={hueStyle(domainHue('learning'))}>
+      <h2>Learning</h2>
 
-      <ul>
+      <ul className="links">
         {rows.map((row) => (
           <li key={row.goalId ?? row.title}>
-            {/* The whole row is the button. A text-sized target is not enough
-                on the tablet this is read on. */}
-            <button type="button" className="row-link" onClick={onOpen}>
-              <span className="title">{row.title}</span>
-              <span className={row.nextDueOn < today ? 'due overdue' : 'due'}>
+            {/* A renewal sits on no path; it lives with the credentials. */}
+            <a href={row.goalId === null ? href('learning', 'credentials') : href('learning', 'paths', row.goalId)}>
+              <span className="grow">{row.title}</span>
+              <span className={row.nextDueOn < today ? 'late' : 'muted'}>
                 {row.count > 1 && `${row.count} · `}
-                {row.nextDueOn}
+                {row.nextDueOn < today ? lateBy(row.nextDueOn, today) : dayLabel(row.nextDueOn, today)}
               </span>
-              <span className="go">›</span>
-            </button>
+              <ChevronRight />
+            </a>
           </li>
         ))}
       </ul>
@@ -44,92 +48,93 @@ function LearningSection({ rows, today, onOpen }: { rows: DashboardLearning[]; t
   );
 }
 
-function Bucket({
-  title,
-  tasks,
-  busyId,
-  onComplete,
-  onEdit,
-  onDelete,
-}: {
-  title: string;
-  tasks: TaskListItem[];
-  busyId: string | null;
-  onComplete: (task: TaskListItem, status: TaskItemStatus) => void;
-  onEdit: (task: TaskListItem) => void;
-  onDelete: (task: TaskListItem) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const shown = expanded ? tasks : tasks.slice(0, COLLAPSED_COUNT);
+function StreaksCard({ streaks }: { streaks: DomainStreak[] }) {
+  if (streaks.length === 0) {
+    return null;
+  }
 
   return (
     <section className="card">
+      <h2>Last 7 days</h2>
+
+      <table className="streaks">
+        <thead>
+          <tr>
+            <th />
+            <th>Done</th>
+            <th>Skipped</th>
+            <th>Late</th>
+          </tr>
+        </thead>
+        <tbody>
+          {streaks.map((streak) => (
+            <tr key={streak.domainId} style={hueStyle(domainHue(streak.domainCode))}>
+              <th scope="row">
+                <span className="domain">{streak.domainName}</span>
+              </th>
+              <td>{streak.completedLast7Days}</td>
+              <td className="muted">{streak.skippedLast7Days || '–'}</td>
+              <td className={streak.pendingOverdue > 0 ? 'late' : 'muted'}>{streak.pendingOverdue || '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function Bucket({
+  title,
+  tasks,
+  empty,
+  tone,
+  children,
+}: {
+  title: string;
+  tasks: TaskListItem[];
+  empty?: string;
+  tone?: 'late';
+  children: (shown: TaskListItem[]) => ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (tasks.length === 0 && empty === undefined) {
+    return null;
+  }
+
+  return (
+    <section className={tone === undefined ? 'card' : `card ${tone}-card`}>
       <h2>
-        {title} <span className="count">{tasks.length}</span>
+        {title} {tasks.length > 0 && <span className="count">{tasks.length}</span>}
       </h2>
 
-      {tasks.length === 0 ? (
-        <p className="empty">Nothing here.</p>
-      ) : (
-        <ul>
-          {shown.map((task) => (
-            <li key={task.id}>
-              <span className="domain">{task.domainName}</span>
-              <span className="title">
-                {task.title}
-                {task.notes && <small className="notes">{task.notes}</small>}
-              </span>
-              <span className="due">{task.dueTime ? `${task.dueOn} ${task.dueTime.slice(0, 5)}` : task.dueOn}</span>
-
-              <span className="actions">
-                {task.status === TaskStatus.Pending && (
-                  <>
-                    <button type="button" disabled={busyId === task.id} onClick={() => onComplete(task, TaskStatus.Done)}>
-                      Done
-                    </button>
-                    <button
-                      type="button"
-                      className="ghost"
-                      disabled={busyId === task.id}
-                      onClick={() => onComplete(task, TaskStatus.Skipped)}
-                    >
-                      Skip
-                    </button>
-                    <button type="button" className="link" onClick={() => onEdit(task)}>
-                      Edit
-                    </button>
-                  </>
-                )}
-                <button type="button" className="link" disabled={busyId === task.id} onClick={() => onDelete(task)}>
-                  Delete
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {tasks.length === 0 ? <p className="empty">{empty}</p> : children(expanded ? tasks : tasks.slice(0, COLLAPSED_COUNT))}
 
       {tasks.length > COLLAPSED_COUNT && (
-        <button type="button" className="link more" onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show less' : `Show ${tasks.length - COLLAPSED_COUNT} more`}
+        <button type="button" className="ghost more" onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show fewer' : `Show ${tasks.length - COLLAPSED_COUNT} more`}
         </button>
       )}
     </section>
   );
 }
 
-export default function Dashboard({
-  onUnauthorized,
-  onOpenLearning,
-}: {
-  onUnauthorized: () => void;
-  onOpenLearning: () => void;
-}) {
+function summary(data: DashboardData) {
+  const parts = [
+    data.overdue.length > 0 && `${data.overdue.length} late`,
+    data.dueToday.length > 0 && `${data.dueToday.length} to do today`,
+    data.completedToday.length > 0 && `${data.completedToday.length} finished`,
+  ].filter(Boolean);
+
+  return parts.length === 0 ? 'Nothing on the board today' : parts.join(', ');
+}
+
+export default function Dashboard({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, setError, fail } = useApiError(onUnauthorized);
+  const { busy, run } = useBusy(fail, () => setError(null));
   const domains = useDomains(fail);
   const [data, setData] = useState<DashboardData | null>(null);
   const [editing, setEditing] = useState<TaskListItem | 'new' | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   // Every mutation re-reads the dashboard: completing can spawn the next
   // occurrence of a recurrence and always moves the streak counts, so
@@ -141,46 +146,87 @@ export default function Dashboard({
     reload();
   }, [reload]);
 
-  async function run(task: TaskListItem, action: () => Promise<unknown>) {
-    setBusyId(task.id);
-    setError(null);
-
-    try {
-      await action();
+  const onComplete = (task: TaskListItem, status: TaskItemStatus) =>
+    run(task.id, async () => {
+      await completeTask(task.id, status);
       await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
+    });
 
-  const onComplete = (task: TaskListItem, status: TaskItemStatus) => run(task, () => completeTask(task.id, status));
-
-  const onDelete = (task: TaskListItem) => {
-    if (window.confirm(`Delete "${task.title}"?`)) {
-      run(task, () => deleteTask(task.id));
+  const onDelete = async (task: TaskListItem) => {
+    if (await confirmFirst(`Delete "${task.title}"?`)) {
+      setEditing(null);
+      run(task.id, async () => {
+        await deleteTask(task.id);
+        await reload();
+      });
     }
   };
 
-  if (!data) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+  const rows = (tasks: TaskListItem[]) =>
+    data && (
+      <ul className="tasks">
+        {tasks.map((task) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            today={data.today}
+            busy={busy === task.id}
+            onComplete={onComplete}
+            onEdit={setEditing}
+            onDelete={onDelete}
+          />
+        ))}
+      </ul>
+    );
+
+  /** The same rows under a heading per day, so no row has to carry its date. */
+  const byDay = (tasks: TaskListItem[]) =>
+    data &&
+    [...new Set(tasks.map((task) => task.dueOn))].map((day) => (
+      <div key={day}>
+        <h3>{dayLabel(day, data.today)}</h3>
+        {rows(tasks.filter((task) => task.dueOn === day))}
+      </div>
+    ));
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">{data.today}</p>
-        <button type="button" onClick={() => setEditing('new')}>
-          Add task
+    <Page
+      title={data ? longDay(data.today) : 'Today'}
+      sub={data && summary(data)}
+      error={error}
+      loading={data === null}
+      actions={
+        <button type="button" disabled={data === null} onClick={() => setEditing('new')}>
+          <Plus /> Add task
         </button>
-      </div>
+      }
+    >
+      {data && (
+        <div className="board">
+          <div className="stack">
+            <Bucket title="Late" tasks={data.overdue} tone="late">
+              {rows}
+            </Bucket>
+            <Bucket title="Today" tasks={data.dueToday} empty="Nothing left for today.">
+              {rows}
+            </Bucket>
+            <Bucket title="Finished today" tasks={data.completedToday}>
+              {rows}
+            </Bucket>
+          </div>
 
-      {error && <p className="error">{error}</p>}
+          <div className="stack">
+            <Bucket title="Coming up" tasks={data.upcoming} empty="Nothing coming up.">
+              {byDay}
+            </Bucket>
+            <LearningCard rows={data.learning} today={data.today} />
+            <StreaksCard streaks={data.streaks} />
+          </div>
+        </div>
+      )}
 
-      {editing && (
+      {data && editing && (
         <TaskForm
-          key={editing === 'new' ? 'new' : editing.id}
           domains={domains}
           task={editing === 'new' ? null : editing}
           today={data.today}
@@ -188,39 +234,10 @@ export default function Dashboard({
             setEditing(null);
             reload();
           }}
+          onDelete={editing === 'new' ? undefined : () => onDelete(editing)}
           onCancel={() => setEditing(null)}
         />
       )}
-
-      <div className="buckets">
-        <Bucket title="Overdue" tasks={data.overdue} busyId={busyId} onComplete={onComplete} onEdit={setEditing} onDelete={onDelete} />
-        <Bucket title="Today" tasks={data.dueToday} busyId={busyId} onComplete={onComplete} onEdit={setEditing} onDelete={onDelete} />
-        <Bucket title="Upcoming" tasks={data.upcoming} busyId={busyId} onComplete={onComplete} onEdit={setEditing} onDelete={onDelete} />
-        <Bucket
-          title="Done today"
-          tasks={data.completedToday}
-          busyId={busyId}
-          onComplete={onComplete}
-          onEdit={setEditing}
-          onDelete={onDelete}
-        />
-      </div>
-
-      <LearningSection rows={data.learning} today={data.today} onOpen={onOpenLearning} />
-
-      <section className="card">
-        <h2>Last 7 days</h2>
-        <ul className="streaks">
-          {data.streaks.map((streak) => (
-            <li key={streak.domainId}>
-              <span className="domain">{streak.domainName}</span>
-              <span>
-                {streak.completedLast7Days} done · {streak.skippedLast7Days} skipped · {streak.pendingOverdue} overdue
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
+    </Page>
   );
 }

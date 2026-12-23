@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, getDomains } from './api';
+import { useRoute } from './routes';
 import type { TaskDomain } from './types';
 
 /**
@@ -8,6 +9,10 @@ import type { TaskDomain } from './types';
  */
 export function useApiError(onUnauthorized: () => void) {
   const [error, setError] = useState<string | null>(null);
+  const route = useRoute();
+
+  // What went wrong with one plant is not news about the next one.
+  useEffect(() => setError(null), [route]);
 
   const fail = useCallback(
     (e: unknown) => {
@@ -23,6 +28,30 @@ export function useApiError(onUnauthorized: () => void) {
   );
 
   return { error, setError, fail };
+}
+
+/**
+ * One write at a time, and which one it is: `busy` holds whatever key the
+ * caller passed, so a row can disable itself and a button can say what it is
+ * waiting for.
+ */
+export function useBusy(fail: (e: unknown) => void, onStart?: () => void) {
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function run(what: string, action: () => Promise<unknown>) {
+    setBusy(what);
+    onStart?.();
+
+    try {
+      await action();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return { busy, run };
 }
 
 export function useDomains(fail: (e: unknown) => void) {

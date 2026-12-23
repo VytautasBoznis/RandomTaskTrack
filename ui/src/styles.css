@@ -1,13 +1,31 @@
-/* Dark and large-tapped: this renders on a wall tablet, not a desktop. */
+/* A chalkboard on the kitchen wall. Dark because it hangs in a room all day,
+   large-tapped because it is read and poked at arm's length, and coloured only
+   by scope: `--hue` is set wherever something belongs to one (see hues.ts), and
+   everything tinted below reads it.
+
+   Layout is measured against the space a view gets (@container main), not the
+   screen, because the rail takes a different bite out of each. The few @media
+   rules are the ones that move the rail itself. */
 
 :root {
-  --bg: #14161a;
-  --card: #1e2127;
-  --line: #2c313a;
-  --text: #e6e8ec;
-  --muted: #8b93a1;
-  --accent: #5b9dff;
-  --error: #ff6b6b;
+  --bg: #151b1a;
+  --rail: #101514;
+  --card: #1f2726;
+  --raised: #2a3432;
+  --line: #34403d;
+  --text: #eeeee6;
+  --muted: #a3afaa;
+  --danger: #ff8d80;
+  --ink: #131816;
+  --hue: #f0c95c;
+
+  --gap: 20px;
+  --radius: 14px;
+  --radius-small: 10px;
+  --tap: 44px;
+
+  --body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --display: 'Bricolage Grotesque Variable', var(--body);
 
   color-scheme: dark;
 }
@@ -20,197 +38,264 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 17px/1.5 var(--body);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.app {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px;
-}
-
-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-h1 {
-  font-size: 24px;
-  margin: 0;
-}
-
-h2 {
-  font-size: 15px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 0 0 12px;
-}
-
-nav {
-  display: flex;
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
-}
-
-button.tab {
-  background: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--muted);
-  font-weight: 400;
-  padding: 10px 16px;
-}
-
-button.tab.selected {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.today {
-  color: var(--muted);
-  margin: 0;
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 20px;
-  margin-bottom: 16px;
-}
-
-.buckets {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.buckets .card {
-  margin-bottom: 0;
-}
-
-.count {
-  color: var(--accent);
-}
-
-ul {
-  list-style: none;
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
   margin: 0;
   padding: 0;
 }
 
-li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
+ul {
+  list-style: none;
 }
 
-li:first-child {
-  border-top: none;
+h1,
+h2,
+.figure {
+  font-family: var(--display);
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
-.domain {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+h1 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+h3 {
   color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.title {
-  flex: 1;
-}
-
-.notes {
+small {
+  color: var(--muted);
   display: block;
-  color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1.4;
 }
 
-.due {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+a {
+  color: var(--hue);
+  text-underline-offset: 3px;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+svg {
+  flex: none;
+  height: 20px;
+  width: 20px;
 }
 
-/* Tap targets, but not the full-width size the sign-in form uses. */
-.actions button:not(.link) {
-  padding: 8px 16px;
+:focus-visible {
+  outline: 3px solid var(--hue);
+  outline-offset: 2px;
 }
 
+/* ── Words with a job ─────────────────────────────────────────────────────── */
+
+.muted,
 .empty {
   color: var(--muted);
-  margin: 0;
+}
+
+.error,
+.late {
+  color: var(--danger);
+}
+
+.late {
+  font-weight: 600;
+}
+
+.count {
+  color: var(--hue);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.amount.in {
+  color: var(--hue);
+}
+
+.figure {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.figure.hero {
+  font-size: 52px;
+}
+
+.badge {
+  background: var(--raised);
+  border-radius: 6px;
+  color: var(--text);
+  display: inline-block;
+  font: 600 14px/1.5 var(--body);
+  letter-spacing: 0;
+  padding: 1px 8px;
+  vertical-align: middle;
+}
+
+h2 .badge {
+  margin-left: 8px;
+}
+
+/* A scope's name with its chalk mark. */
+.domain::before {
+  background: var(--hue);
+  border-radius: 50%;
+  content: '';
+  display: inline-block;
+  height: 9px;
+  margin-right: 7px;
+  width: 9px;
+}
+
+.stars-read {
+  color: var(--hue);
+  letter-spacing: 1px;
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────────── */
+
+button,
+.button,
+.file-button {
+  align-items: center;
+  background: var(--hue);
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font: 650 16px/1.2 var(--body);
+  gap: 8px;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 8px 16px;
+  text-decoration: none;
+  transition: background 0.12s;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.ghost,
+.file-button {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* It is a label underneath, and those stack. */
+.file-button {
+  flex-direction: row;
+}
+
+/* The destructive one, readable as such beside its neighbours. */
+.danger {
+  background: none;
+  border-color: color-mix(in oklab, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+.danger.solid {
+  background: var(--danger);
+  color: var(--ink);
+}
+
+.icon {
+  padding: 0;
+  width: var(--tap);
+}
+
+@media (hover: hover) {
+  .ghost:hover:not(:disabled),
+  .file-button:hover {
+    background: color-mix(in oklab, var(--raised) 85%, var(--text));
+  }
+
+  .danger:not(.solid):hover:not(:disabled) {
+    background: color-mix(in oklab, var(--danger) 14%, transparent);
+  }
+}
+
+/* Only a file input opens the camera, so the button is a label round one. */
+.file-button input {
+  display: none;
 }
 
 .more {
   margin-top: 12px;
 }
 
-.error {
-  color: var(--error);
-  margin: 0;
-}
-
-.login {
+.actions {
+  align-items: center;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 360px;
-}
-
-.task-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 520px;
-}
-
-.task-form .row {
-  display: flex;
-  gap: 16px;
-}
-
-.task-form .row label {
-  flex: 1;
-}
-
-.switch {
-  color: var(--muted);
-  font-size: 14px;
-  margin: 0;
-}
-
-.switch .link {
-  color: var(--accent);
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 label {
+  color: var(--muted);
   display: flex;
   flex-direction: column;
+  font-size: 16px;
   gap: 6px;
-  font-size: 14px;
-  color: var(--muted);
+}
+
+label.inline {
+  align-items: center;
+  flex-direction: row;
+}
+
+label.inline input[type='number'] {
+  width: 90px;
+}
+
+label.checkbox {
+  align-items: center;
+  color: var(--text);
+  cursor: pointer;
+  flex: 1;
+  flex-direction: row;
+  font-size: 17px;
+  gap: 12px;
+  min-height: 32px;
 }
 
 input,
@@ -218,237 +303,1414 @@ select,
 textarea {
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   color: var(--text);
   font: inherit;
-  padding: 12px;
+  font-size: 17px;
+  max-width: 100%;
+  /* What an input comes to anyway; a select left alone is 2px short of it. */
+  min-height: 46px;
+  min-width: 0;
+  padding: 9px 12px;
+}
+
+select {
+  cursor: pointer;
 }
 
 textarea {
   resize: vertical;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--accent);
+::placeholder {
+  color: color-mix(in oklab, var(--muted) 80%, transparent);
+}
+
+:is(input, select, textarea):focus {
+  border-color: var(--hue);
   outline: none;
 }
 
-button {
-  background: var(--accent);
-  border: none;
-  border-radius: 6px;
-  color: #0b0d10;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-  padding: 12px 20px;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-button.link {
-  background: none;
-  color: var(--muted);
-  font-weight: 400;
+input[type='checkbox'] {
+  accent-color: var(--hue);
+  flex: none;
+  height: 24px;
+  margin: 0;
+  min-height: 0;
   padding: 0;
+  width: 24px;
 }
 
-button.ghost {
+/* A few choices, one picked: the views of a section, or a filter. */
+.segments {
+  background: var(--rail);
+  border-radius: 12px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+
+.segments > * {
+  align-items: center;
   background: none;
-  border: 1px solid var(--line);
-  color: var(--text);
+  border-radius: 8px;
+  color: var(--muted);
+  display: flex;
+  flex: 1 1 auto;
+  font: 600 16px/1.2 var(--body);
+  justify-content: center;
+  min-height: 40px;
+  min-width: 44px;
+  padding: 6px 16px;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-/* Ghost, but readable as the destructive one — it sits next to Reroll, and the
-   two must not be a coin flip. */
-button.danger {
+.segments > :is([aria-current], [aria-pressed='true']) {
+  background: var(--raised);
+  color: var(--hue);
+}
+
+progress {
+  appearance: none;
+  background: var(--raised);
+  border: none;
+  border-radius: 3px;
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  width: 100%;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--raised);
+}
+
+progress::-webkit-progress-value {
+  background: var(--hue);
+}
+
+progress::-moz-progress-bar {
+  background: var(--hue);
+}
+
+/* ── Shell ────────────────────────────────────────────────────────────────── */
+
+.shell {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.rail {
+  background: var(--rail);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 20px 12px;
+}
+
+.nav-link {
+  align-items: center;
   background: none;
-  border: 1px solid var(--error);
-  color: var(--error);
+  border-radius: 12px;
+  color: var(--muted);
+  display: flex;
+  flex: none;
+  font: 600 17px/1.2 var(--body);
+  gap: 12px;
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 8px 14px;
+  text-decoration: none;
 }
 
-.paused {
-  opacity: 0.6;
+.nav-link svg {
+  color: var(--hue);
+  height: 24px;
+  width: 24px;
 }
 
-fieldset.weekdays {
+.nav-link[aria-current] {
+  background: var(--hue);
+  color: var(--ink);
+}
+
+.nav-link[aria-current] svg {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .nav-link:hover:not([aria-current]) {
+    background: var(--card);
+    color: var(--text);
+  }
+}
+
+.nav-out {
+  margin-top: auto;
+}
+
+.nav-out svg,
+.nav-more svg {
+  color: inherit;
+}
+
+.nav-more {
+  display: none;
+}
+
+.more-list {
+  gap: 4px;
+}
+
+.main {
+  container: main / inline-size;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* Tablet: the rail keeps its words, under the icons, because an icon on its own
+   is a guess. */
+@media (max-width: 1279px) {
+  .shell {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .rail {
+    padding: 12px 8px;
+  }
+
+  .rail .nav-link {
+    flex-direction: column;
+    font-size: 14px;
+    gap: 4px;
+    justify-content: center;
+    min-height: 66px;
+    padding: 8px 4px;
+  }
+}
+
+/* Phone: along the bottom, under the thumb. */
+@media (max-width: 699px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .rail {
+    flex-direction: row;
+    order: 1;
+    overflow: visible;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .rail .nav-link {
+    flex: 1 1 0;
+    min-height: 56px;
+    min-width: 0;
+  }
+
+  /* The rest are under More. The count is BAR_COUNT in App.tsx. */
+  .rail a.nav-link:nth-of-type(n + 5),
+  .rail .nav-out {
+    display: none;
+  }
+
+  .rail .nav-more {
+    display: flex;
+  }
+}
+
+/* ── Page ─────────────────────────────────────────────────────────────────── */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  margin: 0 auto;
+  max-width: 1680px;
+  min-height: 100%;
+  padding: 28px 32px 32px;
+}
+
+.page-head {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  gap: 14px 24px;
 }
 
-fieldset.weekdays legend {
+.page-title p {
   color: var(--muted);
-  font-size: 14px;
+  margin-top: 4px;
 }
 
-label.checkbox {
-  flex-direction: row;
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.banner {
+  background: color-mix(in oklab, var(--danger) 12%, var(--bg));
+  border-radius: var(--radius-small);
+  padding: 12px 16px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.card > h2,
+.card-head {
+  margin-bottom: 14px;
+}
+
+.card h3 {
+  margin: 18px 0 4px;
+}
+
+.card > .muted {
+  margin-top: 10px;
+}
+
+.card > p + .actions {
+  margin-top: 14px;
+}
+
+.card-head {
   align-items: center;
-  color: var(--text);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  justify-content: space-between;
 }
 
-label.checkbox input {
-  width: 20px;
-  height: 20px;
+.card-head input {
+  flex: 0 1 280px;
+}
+
+.stack {
+  align-content: start;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The thing you came for on the left, what goes with it on the right. */
+.board {
+  align-items: start;
+  display: grid;
+  gap: var(--gap);
+}
+
+.columns {
+  align-items: start;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+}
+
+@container main (min-width: 860px) {
+  .board {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+
+@container main (max-width: 699px) {
+  .page {
+    gap: 16px;
+    padding: 18px 16px 24px;
+  }
+
+  h1 {
+    font-size: 27px;
+  }
+
+  .page-title {
+    flex: 1 1 180px;
+  }
+
+  .page-head .segments {
+    order: 1;
+    width: 100%;
+  }
+
+  .segments > * {
+    padding: 6px 8px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+}
+
+/* ── Rows ─────────────────────────────────────────────────────────────────── */
+
+.rows > li {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+}
+
+.rows > li:first-child {
+  border-top: none;
+}
+
+.rows p {
+  margin: 4px 0;
+}
+
+.paused > .grow,
+.paused > .amount {
+  opacity: 0.55;
+}
+
+.tick {
+  color: var(--hue);
+  display: flex;
+}
+
+.row-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.row-actions.compact {
+  gap: 4px;
+}
+
+/* Rows that go somewhere: the whole row is the target. */
+.links a {
+  align-items: center;
+  border-radius: var(--radius-small);
+  color: var(--text);
+  display: flex;
+  gap: 12px;
+  margin: 0 -10px;
+  min-height: 52px;
+  padding: 6px 10px;
+  text-decoration: none;
+}
+
+.links svg {
+  color: var(--muted);
+}
+
+/* ── Tasks ────────────────────────────────────────────────────────────────── */
+
+.tasks {
+  container: tasks / inline-size;
+}
+
+.task {
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.task:first-child {
+  border-top: none;
+}
+
+/* The biggest thing on the row, because it is what the row is for. */
+.check {
+  background: color-mix(in oklab, var(--hue) 12%, transparent);
+  border: 2px solid var(--hue);
+  border-radius: 50%;
+  color: var(--hue);
+  height: 46px;
+  min-height: 0;
+  padding: 0;
+  width: 46px;
+}
+
+.check svg {
+  height: 24px;
+  stroke-width: 2.5;
+  width: 24px;
+}
+
+@media (hover: hover) {
+  button.check:hover:not(:disabled) {
+    background: var(--hue);
+    color: var(--ink);
+  }
+}
+
+span.check {
+  align-items: center;
+  border-color: transparent;
+  display: flex;
+  flex: none;
+  justify-content: center;
+}
+
+.task-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 46px;
+  min-width: 0;
+}
+
+.task-title {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.finished .task-title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.task-notes {
+  color: var(--muted);
+}
+
+.task-meta {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 15px;
+  gap: 2px 14px;
+  margin-top: 2px;
+}
+
+.task-meta .time {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.late-card {
+  background: color-mix(in oklab, var(--danger) 9%, var(--card));
+}
+
+.late-card .count {
+  color: var(--danger);
+}
+
+.late-card .ghost {
+  background: color-mix(in oklab, var(--danger) 16%, var(--raised));
+}
+
+/* Where a row is short of room its buttons drop to icons, not to a second line
+   that would double the height of every task. */
+@container tasks (max-width: 520px) {
+  .task .row-actions .ghost {
+    padding: 0;
+    width: var(--tap);
+  }
+
+  .task .row-actions .ghost span {
+    display: none;
+  }
+
+  .task .row-actions {
+    gap: 6px;
+  }
+}
+
+.streaks {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.streaks :is(th, td) {
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  padding: 10px 0;
+  text-align: right;
+}
+
+.streaks tr > :first-child {
+  text-align: left;
+}
+
+.streaks thead th {
+  border: none;
+  color: var(--muted);
+  font-size: 15px;
+  padding: 0 0 6px 12px;
+}
+
+/* ── List and detail ──────────────────────────────────────────────────────── */
+
+/* The page stops growing here: each half scrolls on its own, so the list is
+   still where it was after reading something long. */
+.page:has(> .split) {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.split {
+  display: grid;
+  flex: 1;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.split-list,
+.split-detail {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 32px;
+}
+
+.split-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Room for the focus ring, which the scroll box would clip. */
+  margin: 0 -4px;
+  padding: 4px 4px 32px;
+}
+
+.split-list > * {
+  flex: none;
+}
+
+@container main (min-width: 820px) {
+  .split {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .split-detail {
+    background: var(--card);
+    border-radius: var(--radius) var(--radius) 0 0;
+    container: detail / inline-size;
+    padding: 26px 28px 40px;
+  }
+
+  .split-back {
+    display: none;
+  }
+}
+
+/* One at a time, and the detail takes the header's room too. */
+@container main (max-width: 819.98px) {
+  .split[data-open='true'] .split-list,
+  .split[data-open='false'] .split-detail,
+  .page:has(> .split[data-open='true']) > .page-head {
+    display: none;
+  }
+
+  .split-back {
+    margin-bottom: 18px;
+  }
+}
+
+.item {
+  align-items: center;
+  background: none;
+  border-radius: 12px;
+  color: var(--text);
+  display: flex;
+  font: inherit;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 12px;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+
+.item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-title {
+  display: block;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.item-sub {
+  color: var(--muted);
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-trail {
+  color: var(--muted);
+  flex: none;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .item:hover,
+  .links a:hover {
+    background: var(--raised);
+  }
+}
+
+/* Marked only where both halves are up; on its own, a list has no "current". */
+@container main (min-width: 820px) {
+  .item[aria-current] {
+    background: color-mix(in oklab, var(--hue) 16%, var(--card));
+    box-shadow: inset 4px 0 0 var(--hue);
+  }
+}
+
+@container main (max-width: 819.98px) {
+  .item {
+    background: var(--card);
+  }
+}
+
+.item-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.item-group + .item-group {
+  margin-top: 20px;
+}
+
+.item-group > header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: var(--tap);
+  padding-left: 12px;
+}
+
+.item-group > .empty {
+  padding: 0 12px 8px;
+}
+
+.item-group h2 {
+  color: var(--muted);
+  font: 600 16px/1.2 var(--body);
+}
+
+.thumb {
+  background: var(--raised);
+  border-radius: var(--radius-small);
+  color: var(--hue);
+  display: grid;
+  flex: none;
+  height: 52px;
+  overflow: hidden;
+  place-items: center;
+  width: 52px;
+}
+
+.thumb > * {
+  border-radius: 0;
+}
+
+/* ── Detail ───────────────────────────────────────────────────────────────── */
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  /* A line of prose stays readable on a wide desktop. */
+  max-width: 920px;
+}
+
+.detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-head h2 {
+  font-size: 28px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.detail-head .actions {
+  margin-top: 8px;
+}
+
+.place::before {
+  content: ' · ';
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.block > header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.block h3 {
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.callout {
+  background: color-mix(in oklab, var(--hue) 16%, var(--card));
+  border-radius: var(--radius-small);
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.own-note {
+  white-space: pre-wrap;
+}
+
+.facts {
+  display: grid;
+  gap: 16px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+
+.facts:empty {
+  display: none;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+/* Something suggested and not yet decided: set apart from what has been. */
+.offer {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+}
+
+.offer > ul,
+.offer > progress {
+  width: 100%;
+}
+
+.split-list > .offer {
+  margin-top: 16px;
+}
+
+details {
+  border-top: 1px solid var(--line);
+}
+
+details[open] {
+  padding-bottom: 12px;
+}
+
+summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-weight: 600;
+  gap: 8px;
+  list-style: none;
+  min-height: 52px;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron. Leading, so it lines up whatever the title's length. */
+summary::before {
+  border: solid var(--hue);
+  border-width: 0 2px 2px 0;
+  content: '';
+  flex: none;
+  height: 8px;
+  margin: 0 8px 0 4px;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+  width: 8px;
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.outcome {
+  border: none;
+}
+
+.outcome summary {
+  min-height: 40px;
+}
+
+.outcome p {
+  background: var(--bg);
+  border-radius: var(--radius-small);
+  padding: 10px 14px;
+  white-space: pre-wrap;
+}
+
+.bullets,
+.phases,
+.method {
+  display: grid;
+  gap: 8px;
+  padding-left: 24px;
+}
+
+.bullets {
+  list-style: disc;
+}
+
+.phases,
+.method {
+  gap: 14px;
+}
+
+.method li {
+  padding-left: 6px;
+}
+
+.method li::marker,
+.phases li::marker {
+  color: var(--hue);
+  font-weight: 700;
+}
+
+/* ── Plants ───────────────────────────────────────────────────────────────── */
+
+/* The stage history: a strip that scrolls sideways rather than a grid that
+   pushes everything else off the screen. */
+.stages {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.stages figure {
+  flex: none;
+  position: relative;
+  width: 180px;
+}
+
+.stages figure button {
+  background: color-mix(in oklab, var(--rail) 75%, transparent);
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+
+.stages figcaption {
+  line-height: 1.3;
+  margin-top: 8px;
+}
+
+.photo,
+.photo-loading,
+.photo-missing {
+  aspect-ratio: 1;
+  border-radius: var(--radius-small);
+  display: block;
+  object-fit: cover;
+  width: 100%;
+}
+
+.photo-loading,
+.photo-missing {
+  background: var(--raised);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+
+/* The add form's preview is the one photo shown whole rather than cropped — it
+   is what the lookup is about to be shown. */
+.photo.preview {
+  aspect-ratio: auto;
+  max-height: 260px;
+  width: auto;
+}
+
+/* ── Recipes ──────────────────────────────────────────────────────────────── */
+
+.dish-main {
+  align-content: center;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
 }
 
 .dish h2 {
-  color: var(--text);
-  font-size: 20px;
-  text-transform: none;
-  letter-spacing: 0;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.dish.pictured {
+  display: grid;
+  gap: 24px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dish.pictured img {
+  height: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  width: 100%;
+}
+
+.dish.pictured .dish-main {
+  padding: 0 24px 24px;
 }
 
 .dish-image {
-  border-radius: 8px;
-  display: block;
-  margin-bottom: 16px;
+  border-radius: var(--radius-small);
   max-height: 280px;
   object-fit: cover;
   width: 100%;
 }
 
-.dish .actions {
-  flex-wrap: wrap;
+.cook {
+  align-items: start;
+  display: grid;
+  gap: var(--gap);
 }
 
-.title.done {
+@container main (min-width: 700px) {
+  .dish.pictured {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .dish.pictured .dish-main {
+    padding: 24px 24px 24px 0;
+  }
+
+  .cook {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .cook > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container main (min-width: 1240px) {
+  .cook {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 3fr);
+  }
+
+  .cook > :last-child {
+    grid-column: auto;
+  }
+}
+
+.done {
   color: var(--muted);
   text-decoration: line-through;
 }
 
-.steps {
-  color: var(--text);
-  list-style: decimal;
-  margin: 0;
-  padding-left: 20px;
-}
-
-.steps li {
-  border: none;
-  display: list-item;
-  padding: 6px 0;
-}
-
-.note-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+.meta {
+  display: grid;
   gap: 16px;
-  margin-bottom: 12px;
 }
 
-.note h2 {
-  color: var(--text);
-  font-size: 18px;
-  margin: 0;
-  text-transform: none;
-  letter-spacing: 0;
-  /* A flex item won't shrink past its content without this, so a long title
-     would push the actions off the card instead of wrapping. */
+.stars {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.star {
+  background: none;
+  color: var(--muted);
+  padding: 0;
+  width: var(--tap);
+}
+
+.star svg {
+  height: 30px;
+  width: 30px;
+}
+
+.star.on {
+  color: var(--hue);
+}
+
+.star.on svg {
+  fill: currentColor;
+}
+
+.search {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.split-list > .segments {
+  margin-bottom: 8px;
+}
+
+.pickable {
+  align-items: center;
+  display: flex;
+}
+
+.pickable label.checkbox {
+  flex: none;
+  justify-content: center;
+  min-height: 60px;
+  width: 44px;
+}
+
+.pickable .item {
+  flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
 }
 
-/* Wider than the task form: a markdown body is written, not filled in. */
-.note-form {
+.pager {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+/* ── Finance ──────────────────────────────────────────────────────────────── */
+
+.money,
+.charts {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container main (min-width: 700px) {
+  .money {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .money .worth {
+    grid-column: 1 / -1;
+  }
+}
+
+@container main (min-width: 1240px) {
+  .money {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+  }
+
+  .money .worth {
+    grid-column: auto;
+  }
+
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.parts {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.parts li {
+  align-items: center;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 76px minmax(0, 1fr) 96px;
+}
+
+.part-track > span {
+  border-radius: 0 4px 4px 0;
+  display: block;
+  height: 12px;
+  min-width: 2px;
+}
+
+.filters {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 8px;
+}
+
+/* Values are also in the table under the chart, so hovering is never the only
+   way to read a number. */
+.chart-tip {
+  background: var(--raised);
+  border-radius: var(--radius-small);
+  font-size: 15px;
+  padding: 10px 12px;
+}
+
+.chart-tip p {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.chart-tip .chart-tip-head {
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.chart-tip b {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  padding-left: 16px;
+}
+
+.chart-swatch {
+  border-radius: 2px;
+  flex: none;
+  height: 10px;
+  width: 10px;
+}
+
+.recharts-wrapper {
+  font-size: 14px;
+}
+
+.chart-legend {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.chart-legend li {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+/* A target's name lands on top of the fills, so it brings its own edge. */
+.recharts-label {
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-linejoin: round;
+  stroke-width: 4px;
+}
+
+.table-scroll {
+  margin-top: 12px;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.fin-table {
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.fin-table :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fin-table tr > :first-child {
+  text-align: left;
+}
+
+.fin-table th {
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+}
+
+.fin-table .actual td {
+  color: var(--muted);
+}
+
+/* ── Chat ─────────────────────────────────────────────────────────────────── */
+
+.split-detail:has(> .thread) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 20px;
+}
+
+.split-detail:has(> .thread) .split-back {
+  align-self: flex-start;
+}
+
+.thread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.thread-head {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.message {
   max-width: 720px;
 }
 
-/* Rendered markdown. The global ul/li rules are built for task rows, so a note
-   body has to be handed its defaults back. */
+.message.user {
+  align-self: flex-end;
+  background: var(--raised);
+  border-radius: var(--radius) var(--radius) 4px var(--radius);
+  max-width: 80%;
+  padding: 10px 16px;
+}
 
-/* Long URLs and unbroken strings wrap inside the card rather than overflowing
-   it. Code blocks are unaffected — they don't wrap, so they keep scrolling. */
+.message p {
+  overflow-wrap: anywhere;
+}
+
+.message.user p {
+  white-space: pre-wrap;
+}
+
+.message small {
+  margin-top: 6px;
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+}
+
+.composer input {
+  flex: 1;
+}
+
+@container main (max-width: 699px) {
+  .composer {
+    flex-wrap: wrap;
+  }
+
+  .composer select {
+    width: 100%;
+  }
+}
+
+/* ── Rendered markdown ────────────────────────────────────────────────────── */
+
 .markdown {
-  overflow-wrap: break-word;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 72ch;
+  overflow-wrap: anywhere;
 }
 
-.markdown > :first-child {
-  margin-top: 0;
-}
-
-.markdown > :last-child {
-  margin-bottom: 0;
-}
-
-.markdown h1,
-.markdown h2,
-.markdown h3,
-.markdown h4 {
+.markdown :is(h1, h2, h3, h4) {
   color: var(--text);
-  font-size: 16px;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 650;
   letter-spacing: 0;
-  margin: 16px 0 8px;
-  text-transform: none;
+  margin-top: 8px;
 }
 
 .markdown h1 {
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .markdown h2 {
-  font-size: 18px;
+  font-size: 21px;
+}
+
+.markdown :is(ul, ol) {
+  padding-left: 24px;
 }
 
 .markdown ul {
   list-style: disc;
 }
 
-.markdown ol {
-  list-style: decimal;
-}
-
-.markdown ul,
-.markdown ol {
-  margin: 8px 0;
-  padding-left: 24px;
-}
-
 .markdown li {
-  border: none;
-  display: list-item;
   padding: 2px 0;
 }
 
 /* GFM task lists: the bullet is redundant next to a checkbox. */
 .markdown li:has(> input[type='checkbox']) {
   list-style: none;
-  margin-left: -20px;
+  margin-left: -24px;
 }
 
 .markdown input[type='checkbox'] {
-  height: 16px;
-  margin-right: 6px;
-  padding: 0;
-  width: 16px;
+  height: 18px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  width: 18px;
 }
 
-.markdown a {
-  color: var(--accent);
-}
-
-.markdown code {
+code {
   background: var(--bg);
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 0.9em;
   padding: 2px 5px;
 }
 
 .markdown pre {
   background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-small);
+  margin: 0;
   overflow-x: auto;
-  padding: 12px;
+  padding: 14px;
 }
 
 .markdown pre code {
@@ -457,769 +1719,210 @@ label.checkbox input {
 }
 
 .markdown blockquote {
-  border-left: 2px solid var(--line);
   color: var(--muted);
-  margin: 8px 0;
-  padding-left: 12px;
+  margin: 0;
+  padding-left: 20px;
 }
 
 .markdown table {
   border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
 }
 
-.markdown th,
-.markdown td {
-  border: 1px solid var(--line);
-  padding: 6px 10px;
+.markdown :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 14px 8px 0;
   text-align: left;
 }
 
 .markdown img {
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   max-width: 100%;
 }
 
 .markdown hr {
   border: none;
   border-top: 1px solid var(--line);
+  width: 100%;
 }
 
-.chat {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 16px;
-  align-items: start;
-}
+/* ── Over the page ────────────────────────────────────────────────────────── */
 
-.conversations .head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.conversations .head h2 {
-  margin: 0;
-}
-
-.conversations .head button {
-  font-size: 14px;
-  padding: 6px 12px;
-}
-
-.conversations ul {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Rows are cards, not the divider-separated lines the task lists use. */
-.conversations li {
-  border-radius: 8px;
-  border-top: none;
-  flex-wrap: nowrap;
-  gap: 0;
+dialog {
+  background: var(--card);
+  border: none;
+  color: var(--text);
+  outline: none;
+  overscroll-behavior: contain;
   padding: 0;
 }
 
-.conversations li.selected {
-  background: var(--bg);
-  box-shadow: inset 3px 0 0 var(--accent);
+dialog::backdrop {
+  background: rgb(8 11 10 / 65%);
 }
 
-.conversations .pick {
-  align-items: flex-start;
-  background: none;
-  color: var(--text);
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  font-weight: 400;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 12px;
-  text-align: left;
+.sheet {
+  height: 100dvh;
+  margin: 0 0 0 auto;
+  max-height: none;
+  max-width: 100vw;
+  width: 520px;
 }
 
-.conversations li.selected .name {
-  color: var(--accent);
+.sheet.wide {
+  width: 820px;
 }
 
-.conversations .name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conversations .when {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* Always visible: this runs on a touch screen, so there is no hover to reveal it. */
-.conversations .remove {
-  align-self: stretch;
-  padding: 0 12px;
-}
-
-.thread {
+.sheet[open] {
+  animation: sheet-in 0.18s ease-out;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-.message p {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-.message.user {
-  color: var(--muted);
-}
-
-.applied {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-
-.composer {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-}
-
-.composer input {
-  flex: 1;
-}
-
-/* Recipe sub-tabs sit inside a view, so they are lighter than the top nav. */
-nav.sub {
-  border-bottom: none;
-  margin-bottom: 12px;
-}
-
-nav.sub button.tab {
-  padding: 6px 12px;
-}
-
-/* The search and history filter bars put their inputs straight in the toolbar
-   and want the room; every other toolbar holds text and a button. */
-.toolbar > input {
-  flex: 1;
-  min-width: 0;
-}
-
-.meta {
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 16px;
-}
-
-.stars {
-  align-items: center;
-  display: flex;
-  gap: 4px;
-}
-
-.star {
-  background: none;
-  color: var(--line);
-  font-size: 24px;
-  line-height: 1;
-  padding: 2px 4px;
-}
-
-.star.on {
-  color: var(--accent);
-}
-
-.stars-read {
-  color: var(--accent);
-  letter-spacing: 2px;
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 8px;
-}
-
-.tag {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 2px 10px;
-}
-
-/* The line that tells three identically-named dishes apart. */
-.ingredient-peek {
-  color: var(--text);
-  font-size: 13px;
-  margin: 0 0 8px;
-  opacity: 0.85;
-}
-
-/* The whole summary opens the dish, so it carries the pointer the "Read it"
-   link used to. */
-.candidate-head {
-  cursor: pointer;
-}
-
-.candidate-title {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.catalog h2 {
-  color: var(--text);
-  font-size: 15px;
-  margin: 0;
-}
-
-.progress {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  height: 8px;
-  margin-bottom: 8px;
-  overflow: hidden;
-}
-
-.progress-bar {
-  background: var(--accent);
-  height: 100%;
-  transition: width 0.4s ease;
-}
-
-@media (max-width: 720px) {
-  .chat {
-    grid-template-columns: 1fr;
+@keyframes sheet-in {
+  from {
+    transform: translateX(32px);
   }
 }
 
-/* ── Finance ──────────────────────────────────────────────────────────────── */
-
-/* Stat tiles: these are single numbers, and a chart of one number misses the
-   point. Proportional figures — tabular-nums makes a big number look loose. */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.tile {
-  margin: 0;
-}
-
-.figure {
-  font-size: 28px;
-  font-weight: 600;
-  margin: 0;
-}
-
-.muted {
-  color: var(--muted);
-  font-size: 13px;
-  margin: 4px 0 0;
-}
-
-/* The horizon picker: one filter row above everything it scopes. */
-.seg {
-  display: flex;
-  gap: 4px;
-}
-
-.growth {
-  display: flex;
+.sheet-head {
   align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.growth input {
-  width: 80px;
-}
-
-.search {
-  flex: 1;
-  max-width: 320px;
-}
-
-/* Tooltip. Values are also in the table view below the chart, so hovering is
-   never the only way to read a number. */
-.chart-tip {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 13px;
-}
-
-.chart-tip p {
-  margin: 2px 0;
   display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.chart-tip-head {
-  color: var(--muted);
-  font-weight: 600;
-  margin-bottom: 6px !important;
-}
-
-.chart-tip b {
-  margin-left: auto;
-  padding-left: 16px;
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
   flex: none;
-}
-
-/* The table twin of the charts. */
-.table-scroll {
-  overflow-x: auto;
-  margin-top: 12px;
-}
-
-.fin-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.fin-table th,
-.fin-table td {
-  text-align: right;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-}
-
-.fin-table th:first-child,
-.fin-table td:first-child {
-  text-align: left;
-}
-
-.fin-table th {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.fin-table tr.actual td {
-  color: var(--muted);
-}
-
-.tag {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-  margin-left: 6px;
-}
-
-/* Recharts draws its own focus ring; this keeps the surface from clipping it. */
-.recharts-wrapper {
-  font-size: 12px;
-}
-
-/* ── Plants ────────────────────────────────────────────────────────────────
-   One card per plant, and it has to carry four things at once: what it is,
-   how to keep it alive, what is scheduled and what is due. The h3s are the
-   dividers that keep those apart on a tablet held at arm's length. */
-.plant h3 {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 24px 0 8px;
-}
-
-.plant p {
-  margin: 0 0 12px;
-}
-
-.species {
-  color: var(--muted);
-}
-
-/* An identification the model was not sure of. Loud enough to be read before
-   the care advice underneath it is acted on. */
-.guess {
-  color: var(--error);
-}
-
-.care {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px 20px;
-  margin: 0;
-}
-
-.care dt {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.care dd {
-  margin: 2px 0 0;
-}
-
-.suggested,
-.ask {
-  border-top: 1px solid var(--line);
-  margin-top: 16px;
-  padding-top: 16px;
-}
-
-.suggested .actions,
-.ask .actions {
-  margin-top: 12px;
-}
-
-.ask label {
-  margin-bottom: 4px;
-}
-
-/* Photos, which are also the stage history: a strip that scrolls sideways
-   rather than a grid that pushes the care advice off the screen. */
-.stages {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.stages figure {
-  flex: none;
-  width: 170px;
-  margin: 0;
-}
-
-.stages figcaption {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 6px;
-  font-size: 13px;
-}
-
-.stages figcaption .link {
-  align-self: flex-start;
-}
-
-.photo {
-  display: block;
-  width: 100%;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  object-fit: cover;
-  aspect-ratio: 1;
-}
-
-/* The add form's preview is the one photo shown whole rather than cropped —
-   it is what the lookup is about to be shown. */
-.photo.preview {
-  max-height: 260px;
-  width: auto;
-  aspect-ratio: auto;
-}
-
-.photo-loading,
-.photo-missing {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-
-/* Only a file input opens the camera, so the button is a label wrapped round
-   one. Matches button.ghost, because that is what it is standing in for. */
-.file-button {
-  display: inline-flex;
-  align-items: center;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--text);
-  cursor: pointer;
-  font-size: 16px;
-  font-weight: 600;
-  padding: 8px 16px;
-}
-
-.file-button input {
-  display: none;
-}
-
-.sow-date {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-
-/* ── Accounts ─────────────────────────────────────────────────────────────── */
-
-/* What an account holds, and whether a deposit is still in flight. Same shape
-   for both because both answer "what kind of thing is this" at a glance. */
-.kind {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  margin-left: 8px;
-  padding: 2px 8px;
-  text-transform: uppercase;
-  vertical-align: middle;
-}
-
-/* The account total beside its name in a list row. Smaller than .figure, which
-   is a tile's whole point; here the name matters as much as the number. */
-.figure-small {
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Holdings are grouped under the account that holds them, so the heading sits
-   outside the cards rather than inside one. */
-.group-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
   gap: 16px;
-  margin: 20px 0 8px;
+  justify-content: space-between;
+  padding: 20px 24px 12px;
 }
 
-.group-head h2 {
-  margin: 0;
+.sheet-head h2 {
+  font-size: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-/* ── Learning ──────────────────────────────────────────────────────────────
-   One card per path, carrying four things at once: why it matters, what has
-   been committed to, what is drafted, and what is already on the board. The
-   h3/h4s are the dividers that keep those apart on a tablet at arm's length. */
-.goal h3,
-.plan h4 {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 24px 0 8px;
-}
-
-.goal-head h2 {
-  margin: 0;
-}
-
-.goal-head p {
-  margin: 4px 0 12px;
-}
-
-/* The motivation, which leads the card before any of the work does. */
-.why {
-  margin: 0 0 8px;
-}
-
-.benefits {
-  margin: 0 0 12px;
-  color: var(--muted);
-}
-
-/* The step list. A row is wider than a task row — it carries a kind, a status
-   and possibly a result — so it stacks rather than trying to be one line. */
-.steps-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.steps-list > li {
-  border-top: 1px solid var(--line);
-  padding: 12px 0;
-}
-
-.steps-list > li:first-child {
-  border-top: none;
-}
-
-.step-head {
+.sheet-form {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.step-head .title {
+.sheet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  padding: 8px 24px 24px;
+}
+
+.sheet-body > * {
+  flex: none;
+}
+
+.sheet-body > .fill {
   flex: 1;
 }
 
-.step-head .due {
-  text-align: right;
-  white-space: nowrap;
+.fill textarea {
+  flex: 1;
 }
 
-.step.finished .step-head .title {
-  color: var(--muted);
+.sheet-body .row {
+  align-items: end;
+  display: grid;
+  gap: 18px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
-.notes-body {
-  margin: 6px 0 0;
-  color: var(--muted);
-}
-
-/* The peek: a step with a result says so on the row and opens on a press,
-   which is what makes a grade findable without opening the form. */
-.outcome-peek {
-  display: block;
-  margin-top: 6px;
-  text-align: left;
-}
-
-.outcome {
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  background: var(--bg);
-  border-radius: 6px;
-  white-space: pre-wrap;
-}
-
-/* The drafted plan. Below the committed path on purpose: what you decided
-   outranks what was suggested. */
-.plan {
+/* Always on screen: the way out of a long form is not at the bottom of it. */
+.sheet-foot {
+  align-items: center;
   border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 4px;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
 }
 
-.plan p {
-  margin: 0 0 8px;
+.sheet-foot .error {
+  flex-basis: 100%;
 }
 
-.target-def {
-  border-left: 2px solid var(--line);
-  padding-left: 10px;
+.push {
+  margin-left: auto;
 }
 
-.bullets {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.bullets li {
+fieldset.weekdays {
   border: none;
-  padding: 2px 0;
-}
-
-.phases {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.phases li {
-  border: none;
-  padding: 0 0 12px;
-}
-
-.phases p {
-  margin: 2px 0 0;
-}
-
-.suggestions {
-  list-style: none;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   margin: 0;
   padding: 0;
 }
 
-.suggestions > li {
-  border-top: 1px solid var(--line);
+.weekdays legend {
+  color: var(--muted);
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.weekdays label.checkbox {
+  background: var(--raised);
+  border-radius: var(--radius-small);
+  flex-direction: column;
+  font-size: 15px;
+  gap: 6px;
   padding: 10px 0;
 }
 
-.suggestions > li:first-child {
-  border-top: none;
+.confirm {
+  border-radius: var(--radius);
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 24px;
 }
 
-/* Title and reasoning on the left, the one button on the right — the button
-   is the whole interaction, so it never wraps below the text. */
-.suggestion {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+.confirm p {
+  font-size: 19px;
+  overflow-wrap: anywhere;
 }
 
-.suggestion p {
-  margin: 4px 0 0;
+.confirm .actions {
+  justify-content: flex-end;
+  margin-top: 24px;
 }
 
-.suggestion button {
-  flex: none;
+/* ── Signed out ───────────────────────────────────────────────────────────── */
+
+.gate {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  place-content: center;
 }
 
-/* When a lookup happened, and the reminder that it goes stale. */
-.drafted {
-  margin-top: 16px;
-  font-size: 13px;
+.sign-in {
+  display: grid;
+  gap: 18px;
+  width: min(380px, calc(100vw - 48px));
 }
 
-.credential h2 {
-  margin: 0 0 4px;
-}
-
-.credential p {
-  margin: 0 0 8px;
-}
-
-.credential .care {
-  margin: 12px 0;
-}
-
-/* The learning rows on the dashboard. One line per path, and the line is the
-   way through to it — there is nothing else to do to one from here. */
-.learning-board .row-link {
+.link {
   background: none;
-  border: none;
-  border-radius: 0;
-  color: var(--text);
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-weight: 400;
-  padding: 4px 0;
-  text-align: left;
-  width: 100%;
+  color: var(--hue);
+  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.learning-board .row-link .go {
-  color: var(--muted);
-  font-size: 20px;
-}
-
-.learning-board .due.overdue {
-  color: var(--error);
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

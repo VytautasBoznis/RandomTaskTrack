@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { createTask, updateTask } from '../api';
+import { FormSheet } from '../ui/Sheet';
 import type { TaskDomain, TaskListItem } from '../types';
 
 export default function TaskForm({
@@ -7,12 +8,14 @@ export default function TaskForm({
   task,
   today,
   onSaved,
+  onDelete,
   onCancel,
 }: {
   domains: TaskDomain[];
   task: TaskListItem | null;
   today: string;
   onSaved: () => void;
+  onDelete?: () => void;
   onCancel: () => void;
 }) {
   const [domainId, setDomainId] = useState(task?.domainId ?? domains[0]?.id ?? 0);
@@ -21,14 +24,8 @@ export default function TaskForm({
   const [dueOn, setDueOn] = useState(task?.dueOn ?? today);
   // <input type="time"> speaks "HH:mm"; TimeOnly wants "HH:mm:ss".
   const [dueTime, setDueTime] = useState(task?.dueTime?.slice(0, 5) ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-
+  async function submit() {
     const draft = {
       domainId,
       title,
@@ -38,19 +35,22 @@ export default function TaskForm({
       dueTime: dueTime === '' ? null : `${dueTime}:00`,
     };
 
-    try {
-      await (task ? updateTask(task.id, draft) : createTask(draft));
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the task');
-    } finally {
-      setBusy(false);
-    }
+    await (task ? updateTask(task.id, draft) : createTask(draft));
+    onSaved();
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
-      <h2>{task ? 'Edit task' : 'New task'}</h2>
+    <FormSheet
+      title={task ? 'Edit task' : 'New task'}
+      disabled={domainId === 0}
+      onSubmit={submit}
+      onClose={onCancel}
+      onDelete={onDelete}
+    >
+      <label>
+        Title
+        <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={500} />
+      </label>
 
       <label>
         Domain
@@ -61,16 +61,6 @@ export default function TaskForm({
             </option>
           ))}
         </select>
-      </label>
-
-      <label>
-        Title
-        <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={500} autoFocus />
-      </label>
-
-      <label>
-        Notes
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
       </label>
 
       <div className="row">
@@ -85,16 +75,10 @@ export default function TaskForm({
         </label>
       </div>
 
-      {error && <p className="error">{error}</p>}
-
-      <div className="actions">
-        <button type="submit" disabled={busy || domainId === 0}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="link" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+      <label>
+        Notes
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+      </label>
+    </FormSheet>
   );
 }

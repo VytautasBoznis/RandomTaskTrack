@@ -1,10 +1,10 @@
+import { shortDate } from '../format';
 import { StepKinds } from '../types';
 import type {
   LearningCertificationSuggestion,
   LearningPlan,
   LearningProject,
   LearningResource,
-  LearningStepKind,
   StepInput,
 } from '../types';
 
@@ -64,34 +64,46 @@ export default function PlanPanel({
   busy: boolean;
 }) {
   /** One line of the plan, with the button that commits it. */
-  const line = (input: StepInput, body: React.ReactNode, meta?: string, kind?: LearningStepKind) => {
+  const line = (input: StepInput, body: React.ReactNode, meta?: string) => {
     const already = taken.has(input.title.toLowerCase());
 
     return (
       <li key={input.title}>
-        <div className="suggestion">
-          <div>
-            <strong>{input.title}</strong>
-            {meta && <span className="muted"> — {meta}</span>}
-            {body}
-          </div>
-
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => onAdd([{ ...input, kind: kind ?? input.kind }])}
-            disabled={busy || already}
-          >
-            {already ? 'On the path' : 'Add to path'}
-          </button>
+        <div className="grow">
+          <strong>{input.title}</strong>
+          {meta && <span className="muted"> {meta}</span>}
+          {body}
         </div>
+
+        <button type="button" className="ghost" onClick={() => onAdd([input])} disabled={busy || already}>
+          {already ? 'On the path' : 'Add to path'}
+        </button>
       </li>
     );
   };
 
+  /** A part of the plan, folded. All of it open at once is several screens. */
+  const part = (title: string, count: number, body: React.ReactNode, open = false) =>
+    count > 0 && (
+      <details open={open}>
+        <summary>
+          {title} <span className="count">{count}</span>
+        </summary>
+        {body}
+      </details>
+    );
+
+  const bullets = (items: string[]) => (
+    <ul className="bullets">
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="plan">
-      <h3>The drafted path</h3>
+    <section className="block">
+      <h3>The drafted plan</h3>
 
       {plan.summary !== '' && <p>{plan.summary}</p>}
 
@@ -99,144 +111,113 @@ export default function PlanPanel({
           "what level am I aiming at", so it gets its own line rather than
           being buried in the summary. */}
       {plan.targetDefinition !== '' && (
-        <p className="target-def">
+        <p>
           <strong>Done means:</strong> {plan.targetDefinition}
         </p>
       )}
 
       {(plan.assumedLevel !== '' || plan.weeklyHours > 0) && (
         <p className="muted">
-          {plan.assumedLevel !== '' && <>Assumed: {plan.assumedLevel} </>}
+          {plan.assumedLevel !== '' && <>Assumed: {plan.assumedLevel}. </>}
           {plan.weeklyHours > 0 && <>Paced at about {plan.weeklyHours} hours a week.</>}
         </p>
       )}
 
-      {plan.prerequisites.length > 0 && (
-        <>
-          <h4>Before you start</h4>
-          <ul className="bullets">
-            {plan.prerequisites.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </>
+      {part('Before you start', plan.prerequisites.length, bullets(plan.prerequisites))}
+
+      {part(
+        'Phases',
+        plan.phases.length,
+        <ol className="phases">
+          {plan.phases.map((phase) => (
+            <li key={phase.title}>
+              <strong>{phase.title}</strong>
+              {phase.weeks > 0 && <span className="muted"> about {phase.weeks} weeks</span>}
+              {phase.focus !== '' && <p>{phase.focus}</p>}
+              {phase.outcome !== '' && <p className="muted">Ends with: {phase.outcome}</p>}
+            </li>
+          ))}
+        </ol>,
+        true,
       )}
 
-      {plan.phases.length > 0 && (
-        <>
-          <h4>Phases</h4>
-          <ol className="phases">
-            {plan.phases.map((phase) => (
-              <li key={phase.title}>
-                <strong>{phase.title}</strong>
-                {phase.weeks > 0 && <span className="muted"> — about {phase.weeks} weeks</span>}
-                {phase.focus !== '' && <p>{phase.focus}</p>}
-                {phase.outcome !== '' && <p className="muted">Ends with: {phase.outcome}</p>}
-              </li>
-            ))}
-          </ol>
-        </>
+      {part(
+        'Certifications',
+        plan.certifications.length,
+        <ul className="rows">
+          {plan.certifications.map((cert) =>
+            line(
+              certificationStep(cert),
+              <>
+                {cert.why !== '' && <p>{cert.why}</p>}
+                <small>
+                  {[
+                    cert.typicalCost && `Around ${cert.typicalCost}`,
+                    cert.prepHours > 0 && `~${cert.prepHours} hours of prep`,
+                    cert.validity && `Valid ${cert.validity}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              </>,
+              cert.issuer,
+            ),
+          )}
+        </ul>,
       )}
 
-      {plan.certifications.length > 0 && (
-        <>
-          <h4>Certifications</h4>
-          <ul className="suggestions">
-            {plan.certifications.map((cert) =>
-              line(
-                certificationStep(cert),
-                <>
-                  {cert.why !== '' && <p>{cert.why}</p>}
-                  <p className="muted">
-                    {[
-                      cert.typicalCost && `Around ${cert.typicalCost}`,
-                      cert.prepHours > 0 && `~${cert.prepHours} hours of prep`,
-                      cert.validity && `Valid ${cert.validity}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </>,
-                cert.issuer,
-              ),
-            )}
-          </ul>
-        </>
+      {part(
+        'What to learn with',
+        plan.resources.length,
+        <ul className="rows">
+          {plan.resources.map((resource) =>
+            line(
+              resourceStep(resource),
+              <>
+                {resource.why !== '' && <p>{resource.why}</p>}
+                <small>
+                  {[resource.kind, resource.cost].filter(Boolean).join(' · ')}
+                  {/* The link is best-effort — provider and exact title are
+                      what actually find it, so they lead and this trails. */}
+                  {resource.url !== '' && (
+                    <>
+                      {' '}
+                      <a href={resource.url} target="_blank" rel="noreferrer">
+                        Open link
+                      </a>
+                    </>
+                  )}
+                </small>
+              </>,
+              resource.provider,
+            ),
+          )}
+        </ul>,
       )}
 
-      {plan.resources.length > 0 && (
-        <>
-          <h4>What to learn with</h4>
-          <ul className="suggestions">
-            {plan.resources.map((resource) =>
-              line(
-                resourceStep(resource),
-                <>
-                  {resource.why !== '' && <p>{resource.why}</p>}
-                  <p className="muted">
-                    {[resource.kind, resource.cost].filter(Boolean).join(' · ')}
-                    {/* The link is best-effort — provider and exact title are
-                        what actually find it, so they lead and this trails. */}
-                    {resource.url !== '' && (
-                      <>
-                        {' '}
-                        <a href={resource.url} target="_blank" rel="noreferrer">
-                          link
-                        </a>
-                      </>
-                    )}
-                  </p>
-                </>,
-                resource.provider,
-              ),
-            )}
-          </ul>
-        </>
+      {part(
+        'Projects',
+        plan.projects.length,
+        <ul className="rows">
+          {plan.projects.map((project) =>
+            line(
+              projectStep(project),
+              <>
+                {project.build !== '' && <p>{project.build}</p>}
+                {project.proves !== '' && <small>Shows: {project.proves}</small>}
+              </>,
+              project.level,
+            ),
+          )}
+        </ul>,
       )}
 
-      {plan.projects.length > 0 && (
-        <>
-          <h4>Projects</h4>
-          <ul className="suggestions">
-            {plan.projects.map((project) =>
-              line(
-                projectStep(project),
-                <>
-                  {project.build !== '' && <p>{project.build}</p>}
-                  {project.proves !== '' && <p className="muted">Shows: {project.proves}</p>}
-                </>,
-                project.level,
-              ),
-            )}
-          </ul>
-        </>
-      )}
-
-      {plan.handsOn.length > 0 && (
-        <>
-          <h4>Experience to collect</h4>
-          <ul className="bullets">
-            {plan.handsOn.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {plan.risks.length > 0 && (
-        <>
-          <h4>What usually derails this</h4>
-          <ul className="bullets">
-            {plan.risks.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </>
-      )}
+      {part('Experience to collect', plan.handsOn.length, bullets(plan.handsOn))}
+      {part('What usually derails this', plan.risks.length, bullets(plan.risks))}
 
       {researchedAt && (
-        <p className="muted drafted">Drafted {researchedAt.slice(0, 10)}. Prices and course listings move.</p>
+        <p className="muted">Drafted {shortDate(researchedAt)}. Prices and course listings move.</p>
       )}
-    </div>
+    </section>
   );
 }

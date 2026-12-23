@@ -1,182 +1,138 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  createAccount,
-  deleteAccount,
-  getFinanceOverview,
-  setAccountBalance,
-  updateAccount,
-} from '../api';
-import { useApiError } from '../hooks';
+import { useState } from 'react';
+import { ChevronRight, Pencil, Scale, Trash2 } from 'lucide-react';
+import { createAccount, deleteAccount, setAccountBalance, updateAccount } from '../api';
+import { money, shortDate } from '../format';
+import { useBusy } from '../hooks';
+import { href } from '../routes';
+import { confirmFirst } from '../ui/confirm';
+import { FormSheet } from '../ui/Sheet';
 import { ACCOUNT_KIND_LABELS, AccountKinds } from '../types';
 import type { Account, AccountKind, Currency } from '../types';
-
-const money = (value: number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
+import type { AssetDetailProps } from './FinanceAssets';
 
 /**
- * Where the money sits. The balance on each card is derived from the ledger and
- * the deposits, never stored — "Set balance" types the number the bank app
- * shows and logs the difference as an entry, so the total always has something
- * behind it.
+ * Where the money sits. The balance is derived from the ledger and the
+ * deposits, never stored — "Set balance" types the number the bank app shows
+ * and logs the difference as an entry, so the total always has something behind
+ * it.
  */
-export default function FinanceAccounts({ onUnauthorized }: { onUnauthorized: () => void }) {
-  const { error, setError, fail } = useApiError(onUnauthorized);
-  const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [currencies, setCurrencies] = useState<Currency[]>([]);
-  const [baseCurrency, setBaseCurrency] = useState('EUR');
-  const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [balancingId, setBalancingId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+export function AccountDetail({
+  item: account,
+  overview,
+  onChanged,
+  onDeleted,
+  fail,
+}: AssetDetailProps<Account>) {
+  const { busy, run } = useBusy(fail);
+  const [open, setOpen] = useState<'balance' | 'edit' | null>(null);
 
-  const reload = useCallback(
-    () =>
-      getFinanceOverview()
-        .then((o) => {
-          setAccounts(o.accounts);
-          setCurrencies(o.currencies);
-          setBaseCurrency(o.baseCurrency);
-        })
-        .catch(fail),
-    [fail],
-  );
+  const base = overview.baseCurrency;
+  const held = overview.positions.filter((position) => position.accountId === account.id);
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  async function onDelete(account: Account) {
-    if (!window.confirm(`Delete "${account.name}"?`)) {
-      return;
-    }
-
-    setBusyId(account.id);
-    setError(null);
-
-    try {
-      await deleteAccount(account.id);
-      await reload();
-    } catch (e) {
+  async function onDelete() {
+    if (await confirmFirst(`Delete "${account.name}"?`)) {
       // An account with entries, holdings or deposits attached is refused with
       // a sentence saying how many. Nothing to do here but show it.
-      fail(e);
-    } finally {
-      setBusyId(null);
+      run('delete', async () => {
+        await deleteAccount(account.id);
+        await onDeleted();
+      });
     }
   }
 
-  if (!accounts) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
+  async function saved() {
+    setOpen(null);
+    await onChanged();
   }
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">Balances come from the ledger, so they cannot drift.</p>
-        <button type="button" onClick={() => setAdding(true)}>
-          Add account
-        </button>
-      </div>
+    <article className="detail">
+      <header className="detail-head">
+        <h2>
+          {account.name}
+          <span className="badge">{ACCOUNT_KIND_LABELS[account.kind]}</span>
+        </h2>
+        <p className="figure">{money(account.valueBase, base)}</p>
 
-      {error && <p className="error">{error}</p>}
+        <div className="actions">
+          <button type="button" onClick={() => setOpen('balance')}>
+            <Scale /> Set balance
+          </button>
+          <button type="button" className="ghost" onClick={() => setOpen('edit')}>
+            <Pencil /> Edit
+          </button>
+          <button type="button" className="danger" disabled={busy !== null} onClick={onDelete}>
+            <Trash2 /> Delete
+          </button>
+        </div>
+      </header>
 
-      {adding && (
+      <dl className="facts">
+        {/* The breakdown only earns its place when there is something to break
+            down — a plain bank account in the base currency would just be the
+            same number twice. */}
+        {account.holdingsBase !== 0 && (
+          <>
+            <div>
+              <dt>Cash</dt>
+              <dd>{money(account.balanceBase, base)}</dd>
+            </div>
+            <div>
+              <dt>In shares</dt>
+              <dd>{money(account.holdingsBase, base)}</dd>
+            </div>
+          </>
+        )}
+        {account.currency !== base && (
+          <div>
+            <dt>In its own currency</dt>
+            <dd>{money(account.balance, account.currency)}</dd>
+          </div>
+        )}
+        {account.maturingBase !== 0 && (
+          <div>
+            <dt>Maturing into it</dt>
+            <dd>
+              {money(account.maturingBase, base)}
+              {account.nextMaturityOn !== null && `, next on ${shortDate(account.nextMaturityOn)}`}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {account.note !== null && <p className="own-note">{account.note}</p>}
+
+      {held.length > 0 && (
+        <section className="block">
+          <h3>Held here</h3>
+          <ul className="links">
+            {held.map((position) => (
+              <li key={position.id}>
+                <a href={href('finance', 'assets', position.id)}>
+                  <span className="grow">
+                    {position.symbol} <span className="muted">{position.name}</span>
+                  </span>
+                  <span>{position.marketValueBase === null ? 'No price' : money(position.marketValueBase, base, 0)}</span>
+                  <ChevronRight />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {open === 'balance' && <BalanceForm account={account} onSaved={saved} onCancel={() => setOpen(null)} />}
+
+      {open === 'edit' && (
         <AccountForm
-          currencies={currencies}
-          baseCurrency={baseCurrency}
-          onSaved={() => {
-            setAdding(false);
-            reload();
-          }}
-          onCancel={() => setAdding(false)}
-          onError={fail}
+          account={account}
+          currencies={overview.currencies}
+          baseCurrency={base}
+          onSaved={saved}
+          onCancel={() => setOpen(null)}
         />
       )}
-
-      {accounts.length === 0 ? (
-        <p className="empty">No accounts. Add one for each pot you want to see separately.</p>
-      ) : (
-        accounts.map((account) => (
-          <section key={account.id} className="card">
-            <div className="note-head">
-              <h2>
-                {account.name}
-                <span className="kind">{ACCOUNT_KIND_LABELS[account.kind]}</span>
-              </h2>
-              <span className="actions">
-                <button type="button" onClick={() => setBalancingId(account.id)}>
-                  Set balance
-                </button>
-                <button type="button" className="ghost" onClick={() => setEditingId(account.id)}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  disabled={busyId === account.id}
-                  onClick={() => onDelete(account)}
-                >
-                  Delete
-                </button>
-              </span>
-            </div>
-
-            <p className="figure">{money(account.valueBase, baseCurrency)}</p>
-
-            {/* The breakdown only earns its line when there is something to
-                break down — a plain bank account in the base currency would
-                just be the same number twice. */}
-            {account.holdingsBase !== 0 && (
-              <p className="muted">
-                {money(account.balanceBase, baseCurrency)} cash ·{' '}
-                {money(account.holdingsBase, baseCurrency)} in shares
-              </p>
-            )}
-
-            {account.currency !== baseCurrency && (
-              <p className="muted">
-                {money(account.balance, account.currency)} in the account&rsquo;s own currency
-              </p>
-            )}
-
-            {account.maturingBase !== 0 && (
-              <p className="muted">
-                {money(account.maturingBase, baseCurrency)} maturing into this account
-                {account.nextMaturityOn !== null && `, next on ${account.nextMaturityOn}`}
-              </p>
-            )}
-
-            {account.note !== null && <p className="muted">{account.note}</p>}
-
-            {balancingId === account.id && (
-              <BalanceForm
-                account={account}
-                onSaved={() => {
-                  setBalancingId(null);
-                  reload();
-                }}
-                onCancel={() => setBalancingId(null)}
-                onError={fail}
-              />
-            )}
-
-            {editingId === account.id && (
-              <AccountForm
-                account={account}
-                currencies={currencies}
-                baseCurrency={baseCurrency}
-                onSaved={() => {
-                  setEditingId(null);
-                  reload();
-                }}
-                onCancel={() => setEditingId(null)}
-                onError={fail}
-              />
-            )}
-          </section>
-        ))
-      )}
-    </>
+    </article>
   );
 }
 
@@ -188,33 +144,21 @@ function BalanceForm({
   account,
   onSaved,
   onCancel,
-  onError,
 }: {
   account: Account;
   onSaved: () => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   const [balance, setBalance] = useState(String(account.balance));
   const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-
-    try {
-      await setAccountBalance(account.id, Number(balance), note === '' ? null : note);
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+  async function submit() {
+    await setAccountBalance(account.id, Number(balance), note === '' ? null : note);
+    onSaved();
   }
 
   return (
-    <form className="task-form" onSubmit={submit}>
+    <FormSheet title={`Set the balance of ${account.name}`} submitLabel="Set balance" onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           What it should read, {account.currency}
@@ -243,57 +187,38 @@ function BalanceForm({
         entries are being missed.
       </p>
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Set balance'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }
 
-function AccountForm({
+export function AccountForm({
   account,
   currencies,
   baseCurrency,
   onSaved,
   onCancel,
-  onError,
 }: {
   account?: Account;
   currencies: Currency[];
   baseCurrency: string;
-  onSaved: () => void;
+  onSaved: (id: string) => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   const [name, setName] = useState(account?.name ?? '');
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? AccountKinds.Cash);
   const [currency, setCurrency] = useState(account?.currency ?? baseCurrency);
   const [note, setNote] = useState(account?.note ?? '');
-  const [saving, setSaving] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-
+  async function submit() {
     const draft = { name, kind, currency, note: note === '' ? null : note };
 
-    try {
-      await (account ? updateAccount(account.id, draft) : createAccount(draft));
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+    const { account: saved } = await (account ? updateAccount(account.id, draft) : createAccount(draft));
+
+    onSaved(saved.id);
   }
 
   return (
-    <form className={account ? 'task-form' : 'card task-form'} onSubmit={submit}>
+    <FormSheet title={account ? `Edit ${account.name}` : 'New account'} onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           Name
@@ -327,14 +252,6 @@ function AccountForm({
         </label>
       </div>
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

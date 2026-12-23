@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react';
+import { Check, SkipForward } from 'lucide-react';
 import { getCompletionLog } from '../api';
+import { dayLabel, todayIso } from '../format';
 import { useApiError, useDomains } from '../hooks';
+import { domainHue, hueStyle } from '../hues';
+import Page from '../ui/Page';
 import { TaskStatus } from '../types';
 import type { CompletionLogItem } from '../types';
+
+/** The local day it happened on, which is what the headings are. */
+const dayOf = (entry: CompletionLogItem) => new Date(entry.completedAt).toLocaleDateString('sv-SE');
+
+const timeOf = (entry: CompletionLogItem) =>
+  new Date(entry.completedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export default function CompletionLog({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, fail } = useApiError(onUnauthorized);
@@ -14,15 +24,17 @@ export default function CompletionLog({ onUnauthorized }: { onUnauthorized: () =
     getCompletionLog(domainId).then(setEntries).catch(fail);
   }, [domainId, fail]);
 
-  if (!entries) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+  const today = todayIso();
+  const days = [...new Set((entries ?? []).map(dayOf))];
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">What actually happened, newest first.</p>
+    <Page
+      sub="What actually happened, newest first."
+      error={error}
+      loading={entries === null}
+      actions={
         <select
+          aria-label="Domain"
           value={domainId ?? ''}
           onChange={(e) => setDomainId(e.target.value === '' ? null : Number(e.target.value))}
         >
@@ -33,41 +45,43 @@ export default function CompletionLog({ onUnauthorized }: { onUnauthorized: () =
             </option>
           ))}
         </select>
+      }
+    >
+      {entries?.length === 0 && <p className="empty">Nothing logged yet.</p>}
+
+      <div className="columns">
+        {days.map((day) => (
+          <section key={day} className="card">
+            <h2>{dayLabel(day, today)}</h2>
+
+            <ul className="rows">
+              {entries!
+                .filter((entry) => dayOf(entry) === day)
+                .map((entry) => (
+                  <li key={entry.id} style={hueStyle(domainHue(entry.domainCode))}>
+                    <span className="tick">{entry.status === TaskStatus.Skipped ? <SkipForward /> : <Check />}</span>
+                    <span className="grow">
+                      {entry.title}
+                      {entry.note && <small>{entry.note}</small>}
+                      {/* planned vs actual is the point of this table, so show the
+                          payload whenever there is one rather than only the tick. */}
+                      {entry.actualData !== '{}' && (
+                        <small>
+                          <code>{entry.actualData}</code>
+                          {entry.actualData !== entry.plannedData && ' adjusted from plan'}
+                        </small>
+                      )}
+                    </span>
+                    <span className="muted">
+                      {entry.status === TaskStatus.Skipped && 'Skipped '}
+                      {timeOf(entry)}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
       </div>
-
-      {error && <p className="error">{error}</p>}
-
-      <section className="card">
-        <h2>
-          Completions <span className="count">{entries.length}</span>
-        </h2>
-
-        {entries.length === 0 ? (
-          <p className="empty">Nothing logged yet.</p>
-        ) : (
-          <ul>
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <span className="domain">{entry.domainCode}</span>
-                <span className="title">
-                  {entry.title}
-                  {entry.note && <small className="notes">{entry.note}</small>}
-                  {/* planned vs actual is the point of this table, so show the
-                      payload whenever there is one rather than only the tick. */}
-                  {entry.actualData !== '{}' && (
-                    <small className="notes">
-                      <code>{entry.actualData}</code>
-                      {entry.actualData !== entry.plannedData && ' · adjusted from plan'}
-                    </small>
-                  )}
-                </span>
-                <span className="due">{entry.status === TaskStatus.Skipped ? 'Skipped' : 'Done'}</span>
-                <span className="due">{new Date(entry.completedAt).toLocaleString()}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
+    </Page>
   );
 }

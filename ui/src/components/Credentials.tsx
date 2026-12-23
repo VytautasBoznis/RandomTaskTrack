@@ -1,13 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { getLearning } from '../api';
+import { countdown } from '../format';
 import { useApiError } from '../hooks';
+import { href, navigate, redirect, useRoute } from '../routes';
+import Page from '../ui/Page';
+import Split, { Item, ItemGroup } from '../ui/Split';
 import CredentialCard from './CredentialCard';
 import CredentialForm from './CredentialForm';
 import { RenewalKinds } from '../types';
 import type { HeldCredential, LearningGoal } from '../types';
 
+const LIST = href('learning', 'credentials');
+
+// Three groups, because a permanent credential is not a quiet expiring one and
+// should never be read as "expires: never checked". The server sorts by expiry
+// already, so each group keeps that order.
+const GROUPS = [
+  { title: 'On a clock', kind: RenewalKinds.Expires },
+  { title: 'Renewal not checked', kind: RenewalKinds.Unknown },
+  { title: 'Permanent', kind: RenewalKinds.Permanent },
+];
+
 export default function Credentials({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, setError, fail } = useApiError(onUnauthorized);
+  const { item } = useRoute();
   const [credentials, setCredentials] = useState<HeldCredential[] | null>(null);
   const [goals, setGoals] = useState<LearningGoal[]>([]);
   const [editing, setEditing] = useState<HeldCredential | 'new' | null>(null);
@@ -27,81 +44,94 @@ export default function Credentials({ onUnauthorized }: { onUnauthorized: () => 
     reload();
   }, [reload]);
 
-  const replace = (saved: HeldCredential) =>
-    setCredentials((current) => (current ?? []).map((item) => (item.id === saved.id ? saved : item)));
+  const replace = (saved: HeldCredential) => {
+    setError(null);
+    setCredentials((current) => (current ?? []).map((held) => (held.id === saved.id ? saved : held)));
+  };
 
-  async function saved() {
+  async function saved(credential: HeldCredential) {
     setEditing(null);
     setError(null);
 
     // Not replace(): a new credential is not in the list, and one whose expiry
     // moved sorts somewhere else.
     await reload();
+    navigate(href('learning', 'credentials', credential.id));
   }
 
-  if (!credentials) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    items: (credentials ?? []).filter((held) => held.renewalKind === group.kind),
+  })).filter((group) => group.items.length > 0);
 
-  // Three groups, because a permanent credential is not a quiet expiring one
-  // and should never be read as "expires: never checked". The server sorts by
-  // expiry already, so each group keeps that order.
-  const expiring = credentials.filter((item) => item.renewalKind === RenewalKinds.Expires);
-  const unchecked = credentials.filter((item) => item.renewalKind === RenewalKinds.Unknown);
-  const permanent = credentials.filter((item) => item.renewalKind === RenewalKinds.Permanent);
-
-  const group = (title: string, items: HeldCredential[], hint?: string) =>
-    items.length === 0 ? null : (
-      <>
-        <div className="group-head">
-          <h2>{title}</h2>
-          {hint && <span className="muted">{hint}</span>}
-        </div>
-
-        {items.map((credential) => (
-          <CredentialCard
-            key={credential.id}
-            credential={credential}
-            goals={goals}
-            onChanged={replace}
-            onReload={reload}
-            onEdit={() => setEditing(credential)}
-            fail={fail}
-          />
-        ))}
-      </>
-    );
+  const picked = credentials?.find((held) => held.id === item);
+  const shown = picked ?? groups[0]?.items[0];
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">
-          What you already hold. Renewal rules differ by issuer and change over time, so they get
-          looked up per credential rather than assumed — and plenty of credentials never expire at
-          all.
-        </p>
+    <Page
+      error={error}
+      loading={credentials === null}
+      actions={
         <button type="button" onClick={() => setEditing('new')}>
-          Add credential
+          <Plus /> Add credential
         </button>
-      </div>
-
-      {error && <p className="error">{error}</p>}
+      }
+    >
+      {shown === undefined ? (
+        <p className="empty">
+          Nothing recorded yet. Renewal rules differ by issuer and change over time, so they get looked up per
+          credential rather than assumed.
+        </p>
+      ) : (
+        <Split
+          open={picked !== undefined}
+          detailKey={shown.id}
+          backLabel="All credentials"
+          onBack={() => navigate(LIST)}
+          list={groups.map((group) => (
+            <ItemGroup key={group.title} title={group.title}>
+              {group.items.map((held) => (
+                <Item
+                  key={held.id}
+                  href={href('learning', 'credentials', held.id)}
+                  active={held === shown}
+                  title={held.name}
+                  sub={held.issuer}
+                  trail={
+                    held.daysUntilExpiry !== null && (
+                      <span className={held.isRenewable || held.daysUntilExpiry < 0 ? 'late' : undefined}>
+                        {countdown(held.daysUntilExpiry)}
+                      </span>
+                    )
+                  }
+                />
+              ))}
+            </ItemGroup>
+          ))}
+        >
+          <CredentialCard
+            key={shown.id}
+            credential={shown}
+            goals={goals}
+            onChanged={replace}
+            onDeleted={async () => {
+              await reload();
+              redirect(LIST);
+            }}
+            onEdit={() => setEditing(shown)}
+            fail={fail}
+          />
+        </Split>
+      )}
 
       {editing && (
         <CredentialForm
-          key={editing === 'new' ? 'new' : editing.id}
           credential={editing === 'new' ? null : editing}
           goals={goals}
           onSaved={saved}
           onCancel={() => setEditing(null)}
         />
       )}
-
-      {credentials.length === 0 && <p className="empty">Nothing recorded yet.</p>}
-
-      {group('On a clock', expiring, 'soonest first')}
-      {group('Renewal not checked', unchecked, 'look it up, or say so by hand')}
-      {group('Permanent', permanent, 'yours for good')}
-    </>
+    </Page>
   );
 }

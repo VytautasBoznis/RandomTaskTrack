@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createCredential, updateCredential } from '../api';
+import { FormSheet } from '../ui/Sheet';
 import { RENEWAL_KIND_LABELS, RenewalKinds } from '../types';
 import type { CredentialRenewalKind, HeldCredential, LearningGoal } from '../types';
 
@@ -15,7 +16,7 @@ export default function CredentialForm({
 }: {
   credential: HeldCredential | null;
   goals: LearningGoal[];
-  onSaved: () => void;
+  onSaved: (saved: HeldCredential) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(credential?.name ?? '');
@@ -30,17 +31,11 @@ export default function CredentialForm({
   const [credentialId, setCredentialId] = useState(credential?.credentialId ?? '');
   const [url, setUrl] = useState(credential?.url ?? '');
   const [notes, setNotes] = useState(credential?.notes ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const expires = renewalKind === RenewalKinds.Expires;
   const permanent = renewalKind === RenewalKinds.Permanent;
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-
+  async function submit() {
     const draft = {
       name: name.trim(),
       issuer: blank(issuer),
@@ -60,23 +55,17 @@ export default function CredentialForm({
       notes: blank(notes),
     };
 
-    try {
-      if (credential) {
-        await updateCredential(credential.id, draft);
-      } else {
-        await createCredential(draft);
-      }
-
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
-    } finally {
-      setBusy(false);
-    }
+    onSaved(await (credential ? updateCredential(credential.id, draft) : createCredential(draft)));
   }
 
   return (
-    <form className="task-form" onSubmit={submit}>
+    <FormSheet
+      title={credential ? 'Edit credential' : 'New credential'}
+      submitLabel={credential ? 'Save' : 'Add credential'}
+      disabled={name.trim() === '' || earnedOn === ''}
+      onSubmit={submit}
+      onClose={onCancel}
+    >
       <label>
         Credential
         <input
@@ -175,17 +164,6 @@ export default function CredentialForm({
         Notes
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={4000} />
       </label>
-
-      {error && <p className="error">{error}</p>}
-
-      <div className="actions">
-        <button type="submit" disabled={busy || name.trim() === '' || earnedOn === ''}>
-          {busy ? 'Saving…' : credential ? 'Save' : 'Add credential'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel} disabled={busy}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

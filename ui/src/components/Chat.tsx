@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Plus, SendHorizontal, Trash2 } from 'lucide-react';
 import { deleteConversation, getConversation, getConversations, sendChatMessage } from '../api';
+import { shortDate } from '../format';
 import { useApiError, useDomains } from '../hooks';
+import { href, navigate, redirect, useRoute } from '../routes';
+import { confirmFirst } from '../ui/confirm';
+import Page from '../ui/Page';
+import Split, { Item } from '../ui/Split';
+import Markdown from './Markdown';
 import type { AppliedToolCall, ConversationDetail, ConversationListItem } from '../types';
 
 /** The stored tool calls are raw provider JSON; only the names are worth showing. */
@@ -18,8 +25,14 @@ function toolNames(json: string | null) {
   }
 }
 
+/** Not a conversation yet: nothing is stored until the first message names it. */
+const NEW = 'new';
+
+const LIST = href('chat', 'all');
+
 export default function Chat({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, setError, fail } = useApiError(onUnauthorized);
+  const { item } = useRoute();
   const domains = useDomains(fail);
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
   const [active, setActive] = useState<ConversationDetail | null>(null);
@@ -27,6 +40,13 @@ export default function Chat({ onUnauthorized }: { onUnauthorized: () => void })
   const [message, setMessage] = useState('');
   const [applied, setApplied] = useState<AppliedToolCall[]>([]);
   const [busy, setBusy] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+
+  // What send() has already put on screen, so that moving to its URL does not
+  // fetch it again and wipe the list of what it just did.
+  const loadedId = useRef<string | null>(null);
+
+  const id = item === NEW ? null : item;
 
   const reloadList = useCallback(() => getConversations().then(setConversations).catch(fail), [fail]);
 
@@ -34,37 +54,47 @@ export default function Chat({ onUnauthorized }: { onUnauthorized: () => void })
     reloadList();
   }, [reloadList]);
 
-  function startNewChat() {
+  useEffect(() => {
+    if (id !== null && loadedId.current === id) {
+      return;
+    }
+
+    let stale = false;
+
+    loadedId.current = null;
     setActive(null);
     setApplied([]);
-    setMessage('');
-    setError(null);
-  }
-
-  async function open(id: string) {
-    setApplied([]);
     setError(null);
 
-    try {
-      setActive(await getConversation(id));
-    } catch (e) {
-      fail(e);
+    if (id !== null) {
+      getConversation(id)
+        .then((conversation) => {
+          if (!stale) {
+            loadedId.current = id;
+            setActive(conversation);
+          }
+        })
+        .catch(fail);
     }
-  }
+
+    return () => {
+      stale = true;
+    };
+  }, [id, fail, setError]);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [active, busy]);
 
   async function remove(conversation: ConversationListItem) {
-    if (!window.confirm(`Delete "${conversation.title}"?`)) {
+    if (!(await confirmFirst(`Delete "${conversation.title}"?`))) {
       return;
     }
 
     try {
       await deleteConversation(conversation.id);
-
-      if (active?.id === conversation.id) {
-        setActive(null);
-      }
-
       await reloadList();
+      redirect(LIST);
     } catch (e) {
       fail(e);
     }
@@ -78,12 +108,15 @@ export default function Chat({ onUnauthorized }: { onUnauthorized: () => void })
     try {
       // A turn can create or complete tasks, so re-read the conversation
       // afterwards rather than appending the reply locally.
-      const reply = await sendChatMessage(active?.id ?? null, message, domainId);
+      const reply = await sendChatMessage(id, message, domainId);
+      const conversation = await getConversation(reply.conversationId);
 
+      loadedId.current = conversation.id;
       setMessage('');
       setApplied(reply.appliedToolCalls);
-      setActive(await getConversation(reply.conversationId));
+      setActive(conversation);
       await reloadList();
+      redirect(href('chat', 'all', conversation.id));
     } catch (e) {
       fail(e);
     } finally {
@@ -91,111 +124,121 @@ export default function Chat({ onUnauthorized }: { onUnauthorized: () => void })
     }
   }
 
+  const listed = conversations.find((conversation) => conversation.id === id);
+
   return (
-    <div className="chat">
-      <section className="card conversations">
-        <div className="head">
-          <h2>Chats</h2>
-          <button type="button" disabled={busy} onClick={startNewChat}>
-            + New
-          </button>
-        </div>
-
-        <ul>
-          {/* The draft has no row of its own server-side: nothing is stored until
-              the first message, which is also what names it. */}
-          {active === null && (
-            <li className="selected">
-              <span className="pick">
-                <span className="name">New chat</span>
-                <span className="when">Named after your first message</span>
-              </span>
-            </li>
-          )}
-
-          {conversations.map((conversation) => (
-            <li key={conversation.id} className={active?.id === conversation.id ? 'selected' : undefined}>
-              <button
-                type="button"
-                className="pick"
+    <Page
+      actions={
+        <button type="button" disabled={busy} onClick={() => navigate(href('chat', 'all', NEW))}>
+          <Plus /> New chat
+        </button>
+      }
+    >
+      <Split
+        open={item !== null}
+        // Not the id: a new chat gets one with its first reply, and swapping
+        // the pane out from under the keyboard then would lose the focus.
+        detailKey="thread"
+        backLabel="All chats"
+        onBack={() => navigate(LIST)}
+        list={
+          conversations.length === 0 ? (
+            <p className="empty">No chats yet. The first message names one.</p>
+          ) : (
+            conversations.map((conversation) => (
+              <Item
+                key={conversation.id}
+                href={href('chat', 'all', conversation.id)}
+                active={conversation.id === id}
                 title={conversation.title}
-                disabled={busy}
-                onClick={() => open(conversation.id)}
-              >
-                <span className="name">{conversation.title}</span>
-                <span className="when">
-                  {conversation.messageCount} messages · {new Date(conversation.updatedAt).toLocaleDateString()}
-                </span>
+                sub={`${conversation.messageCount} messages`}
+                trail={shortDate(conversation.updatedAt)}
+              />
+            ))
+          )
+        }
+      >
+        <div className="thread">
+          <header className="thread-head">
+            <h2>{listed?.title ?? 'New chat'}</h2>
+            {listed && (
+              <button type="button" className="danger" disabled={busy} onClick={() => remove(listed)}>
+                <Trash2 /> Delete
               </button>
-              <button
-                type="button"
-                className="link remove"
-                title={`Delete "${conversation.title}"`}
-                disabled={busy}
-                onClick={() => remove(conversation)}
-              >
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+            )}
+          </header>
 
-      <section className="card thread">
-        {active === null ? (
-          <p className="empty">New chat. Ask for a plan, or tell it what you did.</p>
-        ) : (
-          active.messages.map((entry) => (
-            <div key={entry.id} className={`message ${entry.role}`}>
-              {entry.content && <p>{entry.content}</p>}
-              {toolNames(entry.toolCalls).length > 0 && (
-                <p className="notes">Used: {toolNames(entry.toolCalls).join(', ')}</p>
-              )}
-            </div>
-          ))
-        )}
+          <div className="messages">
+            {id === null && !busy && <p className="empty">Ask for a plan, or tell it what you did.</p>}
 
-        {busy && <p className="empty">Thinking…</p>}
-
-        {applied.length > 0 && (
-          <ul className="applied">
-            {applied.map((call, index) => (
-              <li key={index} className={call.isError ? 'error' : undefined}>
-                <span className="domain">{call.name}</span>
-                <span className="title">{call.result}</span>
-              </li>
+            {active?.messages.map((entry) => (
+              <div key={entry.id} className={`message ${entry.role}`}>
+                {entry.content &&
+                  (entry.role === 'user' ? <p>{entry.content}</p> : <Markdown>{entry.content}</Markdown>)}
+                {toolNames(entry.toolCalls).length > 0 && (
+                  <small>Used: {toolNames(entry.toolCalls).join(', ')}</small>
+                )}
+              </div>
             ))}
-          </ul>
-        )}
 
-        {error && <p className="error">{error}</p>}
+            {busy && (
+              <>
+                <div className="message user">
+                  <p>{message}</p>
+                </div>
+                <p className="empty">Thinking…</p>
+              </>
+            )}
 
-        <form className="composer" onSubmit={send}>
-          <select
-            value={domainId ?? ''}
-            onChange={(e) => setDomainId(e.target.value === '' ? null : Number(e.target.value))}
-          >
-            <option value="">No domain</option>
-            {domains.map((domain) => (
-              <option key={domain.id} value={domain.id}>
-                {domain.name}
-              </option>
-            ))}
-          </select>
+            {applied.length > 0 && (
+              <ul className="rows applied">
+                {applied.map((call, index) => (
+                  <li key={index} className={call.isError ? 'error' : undefined}>
+                    <span className="badge">{call.name}</span>
+                    <span className="grow">{call.result}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-          <input
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Ask or tell…"
-            required
-            maxLength={20000}
-          />
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
 
-          <button type="submit" disabled={busy}>
-            Send
-          </button>
-        </form>
-      </section>
-    </div>
+            <div ref={end} />
+          </div>
+
+          <form className="composer" onSubmit={send}>
+            <select
+              aria-label="Domain"
+              value={domainId ?? ''}
+              onChange={(e) => setDomainId(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              <option value="">No domain</option>
+              {domains.map((domain) => (
+                <option key={domain.id} value={domain.id}>
+                  {domain.name}
+                </option>
+              ))}
+            </select>
+
+            <input
+              aria-label="Message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Ask or tell…"
+              required
+              maxLength={20000}
+            />
+
+            <button type="submit" disabled={busy}>
+              <SendHorizontal /> Send
+            </button>
+          </form>
+        </div>
+      </Split>
+    </Page>
   );
 }

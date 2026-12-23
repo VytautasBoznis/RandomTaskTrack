@@ -23,7 +23,7 @@ export default function Login({ onSignedIn, onRegister }: { onSignedIn: () => vo
   }
 
   return (
-    <form className="card login" onSubmit={submit}>
+    <form className="card sign-in" onSubmit={submit}>
       <label>
         Email
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
@@ -40,7 +40,7 @@ export default function Login({ onSignedIn, onRegister }: { onSignedIn: () => vo
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
 
-      <p className="switch">
+      <p className="muted">
         No account?{' '}
         <button type="button" className="link" onClick={onRegister}>
           Register

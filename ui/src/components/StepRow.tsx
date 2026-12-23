@@ -1,8 +1,12 @@
 import { useState } from 'react';
+import { CalendarPlus, Check, Minus, Pencil } from 'lucide-react';
 import { deleteStep, putStepOnBoard, updateStep } from '../api';
+import { shortDate, todayIso } from '../format';
+import { useBusy } from '../hooks';
+import { confirmFirst } from '../ui/confirm';
 import StepForm from './StepForm';
 import { STEP_KIND_LABELS, STEP_STATUS_LABELS, StepStatus } from '../types';
-import type { LearningGoal, LearningStep, LearningStepStatus, StepEdit } from '../types';
+import type { LearningGoal, LearningStep, StepEdit } from '../types';
 
 /** The server takes a whole step, not a patch, so every write starts from this. */
 const toEdit = (step: LearningStep): StepEdit => ({
@@ -30,121 +34,100 @@ export default function StepRow({
   onReload: () => Promise<void>;
   fail: (e: unknown) => void;
 }) {
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run } = useBusy(fail);
   const [editing, setEditing] = useState(false);
-  const [showOutcome, setShowOutcome] = useState(false);
 
   const finished = step.status === StepStatus.Done || step.status === StepStatus.Dropped;
 
-  async function run(what: string, action: () => Promise<unknown>) {
-    setBusy(what);
+  const markDone = () =>
+    run('status', async () => onChanged(await updateStep(step.id, { ...toEdit(step), status: StepStatus.Done })));
 
-    try {
-      await action();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
+  async function save(edit: StepEdit) {
+    onChanged(await updateStep(step.id, edit));
+    setEditing(false);
   }
 
-  const setStatus = (status: LearningStepStatus) =>
-    run('status', async () => onChanged(await updateStep(step.id, { ...toEdit(step), status })));
+  const onBoard = () => run('board', async () => onChanged(await putStepOnBoard(step.id, step.targetOn)));
 
-  const save = (edit: StepEdit) =>
-    run('save', async () => {
-      onChanged(await updateStep(step.id, edit));
-      setEditing(false);
-    });
-
-  const onBoard = () =>
-    run('board', async () => onChanged(await putStepOnBoard(step.id, step.targetOn)));
-
-  const remove = () => {
-    if (!window.confirm(`Remove "${step.title}" from the path?`)) {
+  const remove = async () => {
+    if (!(await confirmFirst(`Remove "${step.title}" from the path?`, 'Remove'))) {
       return;
     }
 
+    setEditing(false);
     run('delete', async () => {
       await deleteStep(step.id);
       await onReload();
     });
   };
 
-  if (editing) {
-    return (
-      <li>
-        <StepForm step={step} onSave={save} onCancel={() => setEditing(false)} busy={busy === 'save'} />
-      </li>
-    );
-  }
-
   return (
-    <li className={finished ? 'step finished' : 'step'}>
-      <div className="step-head">
-        <span className="kind">{STEP_KIND_LABELS[step.kind]}</span>
-
-        <span className={step.status === StepStatus.Done ? 'title done' : 'title'}>
-          {step.title}
-          {step.provider && <small className="notes">{step.provider}</small>}
+    <li className={finished ? 'task finished' : 'task'}>
+      {step.status === StepStatus.Done ? (
+        <span className="check on">
+          <Check />
         </span>
-
-        <span className="due">
-          {step.targetOn ?? ''}
-          {step.status !== StepStatus.Planned && (
-            <small className="notes">{STEP_STATUS_LABELS[step.status]}</small>
-          )}
-        </span>
-      </div>
-
-      {step.notes !== '' && <p className="notes-body">{step.notes}</p>}
-
-      {/* The peek: a step with an outcome says so on the row, and opens on a
-          press. That is what makes an assignment's grade findable later
-          without opening the form. */}
-      {step.outcome !== '' && (
+      ) : (
         <button
           type="button"
-          className="link outcome-peek"
-          onClick={() => setShowOutcome((open) => !open)}
+          className="check"
+          aria-label={`Mark done: ${step.title}`}
+          title="Mark done"
+          disabled={busy !== null}
+          onClick={markDone}
         >
-          {showOutcome ? '▾ ' : '▸ '}
-          {showOutcome ? 'Result' : step.outcome.split('\n')[0].slice(0, 90)}
+          {step.status === StepStatus.Dropped ? <Minus /> : <Check />}
         </button>
       )}
 
-      {showOutcome && <p className="outcome">{step.outcome}</p>}
+      <span className="task-main">
+        <span className="task-title">{step.title}</span>
+        {step.notes !== '' && <span className="task-notes">{step.notes}</span>}
 
-      <div className="actions">
-        {step.task ? (
-          <span className="muted">On the board for {step.task.dueOn}</span>
-        ) : (
-          !finished && (
-            <button type="button" className="ghost" onClick={onBoard} disabled={busy !== null}>
-              Put on board
-            </button>
-          )
+        <span className="task-meta">
+          <span className="badge">{STEP_KIND_LABELS[step.kind]}</span>
+          {step.status !== StepStatus.Planned && step.status !== StepStatus.Done && (
+            <strong>{STEP_STATUS_LABELS[step.status]}</strong>
+          )}
+          {step.provider && <span>{step.provider}</span>}
+          {step.cost && <span>{step.cost}</span>}
+          {step.targetOn && (
+            <span className={!finished && step.targetOn < todayIso() ? 'late' : undefined}>
+              {shortDate(step.targetOn)}
+            </span>
+          )}
+          {step.task && <span>On the board for {shortDate(step.task.dueOn)}</span>}
+          {step.url && (
+            <a href={step.url} target="_blank" rel="noreferrer">
+              Open link
+            </a>
+          )}
+        </span>
+
+        {/* A step with an outcome says so on the row and opens on a press. That
+            is what makes an assignment's grade findable later without opening
+            the form. */}
+        {step.outcome !== '' && (
+          <details className="outcome">
+            <summary>{step.outcome.split('\n')[0].slice(0, 90)}</summary>
+            <p>{step.outcome}</p>
+          </details>
         )}
+      </span>
 
-        {step.status !== StepStatus.Done && (
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => setStatus(StepStatus.Done)}
-            disabled={busy !== null}
-          >
-            Mark done
+      <span className="row-actions">
+        {!step.task && !finished && (
+          <button type="button" className="ghost" title="Put on the board" onClick={onBoard} disabled={busy !== null}>
+            <CalendarPlus /> <span>Put on board</span>
           </button>
         )}
 
-        <button type="button" className="ghost" onClick={() => setEditing(true)} disabled={busy !== null}>
-          Edit
+        <button type="button" className="ghost" title="Edit" onClick={() => setEditing(true)} disabled={busy !== null}>
+          <Pencil /> <span>Edit</span>
         </button>
+      </span>
 
-        <button type="button" className="danger" onClick={remove} disabled={busy !== null}>
-          Remove
-        </button>
-      </div>
+      {editing && <StepForm step={step} onSave={save} onDelete={remove} onCancel={() => setEditing(false)} />}
     </li>
   );
 }

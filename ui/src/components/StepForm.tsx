@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FormSheet } from '../ui/Sheet';
 import { STEP_KIND_LABELS, STEP_STATUS_LABELS, StepKinds } from '../types';
 import type {
   LearningStep,
@@ -21,13 +22,13 @@ const blank = (value: string) => (value.trim() === '' ? null : value.trim());
 export default function StepForm({
   step,
   onSave,
+  onDelete,
   onCancel,
-  busy,
 }: {
   step: LearningStep | null;
-  onSave: (edit: StepEdit & StepInput) => void;
+  onSave: (edit: StepEdit & StepInput) => Promise<void>;
+  onDelete?: () => void;
   onCancel: () => void;
-  busy: boolean;
 }) {
   const [title, setTitle] = useState(step?.title ?? '');
   const [kind, setKind] = useState<LearningStepKind>(step?.kind ?? StepKinds.Study);
@@ -40,9 +41,7 @@ export default function StepForm({
   const [cost, setCost] = useState(step?.cost ?? '');
   const [hours, setHours] = useState(step?.hours?.toString() ?? '');
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-
+  const submit = () =>
     onSave({
       title: title.trim(),
       kind,
@@ -56,10 +55,17 @@ export default function StepForm({
       hours: hours.trim() === '' ? null : Number(hours),
       sortOrder: step?.sortOrder ?? 0,
     });
-  }
 
   return (
-    <form className="task-form" onSubmit={submit}>
+    <FormSheet
+      title={step ? 'Edit step' : 'New step'}
+      submitLabel={step ? 'Save' : 'Add step'}
+      disabled={title.trim() === ''}
+      onSubmit={submit}
+      onClose={onCancel}
+      onDelete={onDelete}
+      deleteLabel="Remove"
+    >
       <label>
         Step
         <input
@@ -122,7 +128,7 @@ export default function StepForm({
             maxLength={4000}
             placeholder="8.0. Lost marks on the derivation in Q3. Retake not needed."
           />
-          <small className="muted">
+          <small>
             The grade, the mark breakdown, or what went wrong and when the retake is. Kept apart
             from the plan above, and flagged on the row so it is findable later.
           </small>
@@ -161,15 +167,6 @@ export default function StepForm({
         Link
         <input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} />
       </label>
-
-      <div className="actions">
-        <button type="submit" disabled={busy || title.trim() === ''}>
-          {busy ? 'Saving…' : step ? 'Save' : 'Add step'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel} disabled={busy}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

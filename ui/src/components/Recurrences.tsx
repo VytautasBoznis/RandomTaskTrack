@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Pause, Pencil, Play, Plus } from 'lucide-react';
 import { deleteRecurrence, getRecurrences, setRecurrenceActive } from '../api';
-import { useApiError, useDomains } from '../hooks';
+import { shortDate } from '../format';
+import { useApiError, useBusy, useDomains } from '../hooks';
+import { domainHue, hueStyle } from '../hues';
+import { confirmFirst } from '../ui/confirm';
+import Page from '../ui/Page';
 import RecurrenceForm, { WEEKDAYS } from './RecurrenceForm';
 import { AnchorMode, RuleType } from '../types';
 import type { Recurrence } from '../types';
@@ -15,17 +20,17 @@ function describeRule(recurrence: Recurrence) {
 
   const anchor = recurrence.anchorMode === AnchorMode.FromCompletion ? ', from completion' : '';
   const time = recurrence.timeOfDay ? ` at ${recurrence.timeOfDay.slice(0, 5)}` : '';
-  const until = recurrence.endsOn ? ` until ${recurrence.endsOn}` : '';
+  const until = recurrence.endsOn ? ` until ${shortDate(recurrence.endsOn)}` : '';
 
   return `${cadence}${anchor}${time}${until}`;
 }
 
 export default function Recurrences({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, setError, fail } = useApiError(onUnauthorized);
+  const { busy, run } = useBusy(fail, () => setError(null));
   const domains = useDomains(fail);
   const [recurrences, setRecurrences] = useState<Recurrence[] | null>(null);
   const [editing, setEditing] = useState<Recurrence | 'new' | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const reload = useCallback(() => getRecurrences().then(setRecurrences).catch(fail), [fail]);
 
@@ -33,98 +38,93 @@ export default function Recurrences({ onUnauthorized }: { onUnauthorized: () => 
     reload();
   }, [reload]);
 
-  async function run(id: string, action: () => Promise<unknown>) {
-    setBusyId(id);
-    setError(null);
-
-    try {
-      await action();
+  const onToggle = (recurrence: Recurrence) =>
+    run(recurrence.id, async () => {
+      await setRecurrenceActive(recurrence.id, !recurrence.isActive);
       await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
+    });
 
-  const onDelete = (recurrence: Recurrence) => {
-    if (window.confirm(`Delete "${recurrence.title}" and its pending tasks? Completed history is kept.`)) {
-      run(recurrence.id, () => deleteRecurrence(recurrence.id));
+  const onDelete = async (recurrence: Recurrence) => {
+    if (await confirmFirst(`Delete "${recurrence.title}" and its pending tasks? Completed history is kept.`)) {
+      setEditing(null);
+      run(recurrence.id, async () => {
+        await deleteRecurrence(recurrence.id);
+        await reload();
+      });
     }
   };
 
-  if (!recurrences) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
-  }
+  const codes = [...new Set((recurrences ?? []).map((recurrence) => recurrence.domainCode))];
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">Changing a schedule rebuilds pending tasks. Completed history is never touched.</p>
+    <Page
+      sub="Changing a schedule rebuilds its pending tasks. History is never touched."
+      error={error}
+      loading={recurrences === null}
+      actions={
         <button type="button" onClick={() => setEditing('new')}>
-          New recurrence
+          <Plus /> Add recurring
         </button>
-      </div>
+      }
+    >
+      {recurrences?.length === 0 && <p className="empty">Nothing repeats yet.</p>}
 
-      {error && <p className="error">{error}</p>}
+      {/* A card per domain: "what does the flat need" is the question, and one
+          long list of everything does not answer it. */}
+      <div className="columns">
+        {codes.map((code) => (
+          <section key={code} className="card" style={hueStyle(domainHue(code))}>
+            <h2>
+              <span className="domain">{domains.find((domain) => domain.code === code)?.name ?? code}</span>
+            </h2>
+
+            <ul className="rows">
+              {recurrences!
+                .filter((recurrence) => recurrence.domainCode === code)
+                .map((recurrence) => (
+                  <li key={recurrence.id} className={recurrence.isActive ? undefined : 'paused'}>
+                    <span className="grow">
+                      {recurrence.title}
+                      <small>
+                        {!recurrence.isActive && 'Paused. '}
+                        {describeRule(recurrence)}
+                      </small>
+                    </span>
+
+                    <span className="row-actions">
+                      <button
+                        type="button"
+                        className="ghost"
+                        title={recurrence.isActive ? 'Pause' : 'Resume'}
+                        disabled={busy === recurrence.id}
+                        onClick={() => onToggle(recurrence)}
+                      >
+                        {recurrence.isActive ? <Pause /> : <Play />}{' '}
+                        <span>{recurrence.isActive ? 'Pause' : 'Resume'}</span>
+                      </button>
+                      <button type="button" className="ghost" title="Edit" onClick={() => setEditing(recurrence)}>
+                        <Pencil /> <span>Edit</span>
+                      </button>
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       {editing && (
         <RecurrenceForm
-          key={editing === 'new' ? 'new' : editing.id}
           domains={domains}
           recurrence={editing === 'new' ? null : editing}
           onSaved={() => {
             setEditing(null);
             reload();
           }}
+          onDelete={editing === 'new' ? undefined : () => onDelete(editing)}
           onCancel={() => setEditing(null)}
         />
       )}
-
-      <section className="card">
-        <h2>
-          Recurrences <span className="count">{recurrences.length}</span>
-        </h2>
-
-        {recurrences.length === 0 ? (
-          <p className="empty">Nothing repeats yet.</p>
-        ) : (
-          <ul>
-            {recurrences.map((recurrence) => (
-              <li key={recurrence.id} className={recurrence.isActive ? undefined : 'paused'}>
-                <span className="domain">{recurrence.domainCode}</span>
-                <span className="title">
-                  {recurrence.title}
-                  <small className="notes">{describeRule(recurrence)}</small>
-                </span>
-                {!recurrence.isActive && <span className="due">Paused</span>}
-
-                <span className="actions">
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={busyId === recurrence.id}
-                    onClick={() => run(recurrence.id, () => setRecurrenceActive(recurrence.id, !recurrence.isActive))}
-                  >
-                    {recurrence.isActive ? 'Pause' : 'Resume'}
-                  </button>
-                  <button type="button" className="link" onClick={() => setEditing(recurrence)}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="link"
-                    disabled={busyId === recurrence.id}
-                    onClick={() => onDelete(recurrence)}
-                  >
-                    Delete
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
+    </Page>
   );
 }

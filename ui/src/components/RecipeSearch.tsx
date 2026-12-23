@@ -1,6 +1,9 @@
 import { useCallback, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { clearWeeklyDish, saveRecipes, searchRecipes, setWeeklyDish } from '../api';
 import { useApiError } from '../hooks';
+import Page from '../ui/Page';
+import Split, { Item } from '../ui/Split';
 import RecipeCatalog from './RecipeCatalog';
 import type { RecipeCandidate, RecipeHistoryItem } from '../types';
 
@@ -26,7 +29,7 @@ export default function RecipeSearch({ onUnauthorized }: { onUnauthorized: () =>
   // Which saved dish is now this week's — separate from `busy`, so changing
   // your mind and cooking a different one instead still works.
   const [cooked, setCooked] = useState<string | null>(null);
-  // Which result is expanded to its full ingredients and method.
+  // Which result is picked to read: its full ingredients and method.
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -125,186 +128,183 @@ export default function RecipeSearch({ onUnauthorized }: { onUnauthorized: () =>
     setSelected([]);
   }, []);
 
-  return (
-    <>
-      <RecipeCatalog onLoaded={onCatalogLoaded} />
+  const picked = candidates?.find((c) => c.externalId === open);
+  const shown = picked ?? candidates?.[0];
+  const isSelected = (candidate: RecipeCandidate) => selected.some((c) => c.externalId === candidate.externalId);
 
-      <form className="toolbar" onSubmit={search}>
+  const list = (
+    <>
+      <form className="search" onSubmit={search}>
         <input
           type="search"
-          placeholder="Search a dish — ramen, katsu curry, dal…"
+          aria-label="Search a dish"
+          placeholder="Ramen, katsu curry, dal…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
 
         <button type="submit" disabled={busy || query.trim() === ''}>
-          {busy ? 'Looking…' : 'Search'}
+          <Search /> {busy ? 'Looking…' : 'Search'}
         </button>
       </form>
 
-      {error && <p className="error">{error}</p>}
-
       {saved.length > 0 && (
-        <section className="card">
-          <h2>
-            Saved to the library <span className="count">{saved.length}</span>
-          </h2>
+        <section className="offer">
+          <h3>Saved to the library</h3>
 
-          <ul>
+          <ul className="rows">
             {saved.map((recipe) => (
               <li key={recipe.recipeId}>
-                <span className="title">{recipe.title}</span>
-
-                <span className="actions">
-                  {cooked === recipe.recipeId ? (
-                    <>
-                      <span className="notes">Now this week's dish.</span>
-                      <button type="button" className="link" disabled={busy} onClick={undo}>
-                        Undo
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="link" disabled={busy} onClick={() => cook(recipe.recipeId)}>
-                      Cook this week
-                    </button>
-                  )}
+                <span className="grow">
+                  {recipe.title}
+                  {cooked === recipe.recipeId && <small>Now this week's dish.</small>}
                 </span>
+
+                {cooked === recipe.recipeId ? (
+                  <button type="button" className="ghost" disabled={busy} onClick={undo}>
+                    Undo
+                  </button>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => cook(recipe.recipeId)}>
+                    Cook this week
+                  </button>
+                )}
               </li>
             ))}
           </ul>
 
-          <p className="notes">
-            The ones you do not cook stay in the library — find them under History, "Not cooked yet".
-          </p>
+          <p className="muted">The ones you do not cook stay in the library, under Not cooked yet.</p>
         </section>
       )}
 
-      {candidates === null ? (
-        <p className="empty">Search for a dish to override this week's rotation.</p>
-      ) : candidates.length === 0 ? (
-        <p className="empty">Nothing came back for "{query}".</p>
-      ) : (
-        <>
-          <div className="toolbar">
-            <p className="today">
-              Page {pageNumber} · {selected.length} selected
-            </p>
+      {candidates?.length === 0 && <p className="empty">Nothing came back for "{submitted}".</p>}
 
-            <button type="button" disabled={busy || selected.length === 0} onClick={save}>
-              {busy ? 'Saving…' : `Save ${selected.length} to library`}
-            </button>
-          </div>
+      {candidates?.map((candidate) => (
+        <div key={candidate.externalId} className="pickable">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              aria-label={`Select ${candidate.title}`}
+              checked={isSelected(candidate)}
+              onChange={() => toggle(candidate)}
+            />
+          </label>
 
-          {candidates.map((candidate) => (
-            <section key={candidate.externalId} className="card">
-              {/* Tapping the dish opens it — the gesture people try first, and
-                  on a tablet a link the size of two words is a poor target. The
-                  checkbox swallows its own clicks: ticking one to save it and
-                  reading it are different intents. The expanded method sits
-                  outside this, so scrolling it does not fold the card shut. */}
-              <div
-                className="candidate-head"
-                onClick={() => setOpen(open === candidate.externalId ? null : candidate.externalId)}
-              >
-                <div className="candidate-title">
-                  <label className="checkbox" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${candidate.title}`}
-                      checked={selected.some((c) => c.externalId === candidate.externalId)}
-                      onChange={() => toggle(candidate)}
-                    />
-                  </label>
+          {/* The ingredients are the whole point of the second line: the corpus
+              has three dishes all called "Chicken Ramen", and nothing else
+              tells them apart. */}
+          <Item
+            active={candidate === shown}
+            onPick={() => setOpen(candidate.externalId)}
+            title={candidate.title}
+            sub={candidate.ingredients
+              .slice(0, 6)
+              .map((i) => i.item)
+              .join(', ')}
+          />
+        </div>
+      ))}
 
-                  <span className="title">{candidate.title}</span>
+      {/* Selections survive paging, so wandering off page one to look for
+          something better costs nothing. */}
+      {candidates !== null && candidates.length > 0 && (
+        <div className="pager">
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy || offset === 0}
+            onClick={() => run(submitted, Math.max(0, offset - pageSize))}
+          >
+            <ChevronLeft /> Previous
+          </button>
 
-                  <span className="notes">{open === candidate.externalId ? 'Hide' : 'Read it'}</span>
-                </div>
+          <span className="muted">Page {pageNumber}</span>
 
-                {/* Joined rather than concatenated: catalog dishes have no time
-                    or servings, and the old version left a dangling "·". */}
-                <p className="notes">
-                  {[
-                    candidate.readyMinutes !== null ? `${candidate.readyMinutes} min` : null,
-                    candidate.servings !== null ? `serves ${candidate.servings}` : null,
-                    `${candidate.ingredients.length} ingredients`,
-                    `${candidate.steps.length} steps`,
-                  ]
-                    .filter((part) => part !== null)
-                    .join(' · ')}
-                </p>
-
-                {/* The whole point of this line: the corpus has three dishes all
-                    called "Chicken Ramen", and the ingredients are the only thing
-                    that tells them apart. */}
-                {candidate.ingredients.length > 0 && (
-                  <p className="ingredient-peek">
-                    {candidate.ingredients
-                      .slice(0, 6)
-                      .map((i) => i.item)
-                      .join(', ')}
-                    {candidate.ingredients.length > 6 && ` … +${candidate.ingredients.length - 6} more`}
-                  </p>
-                )}
-              </div>
-
-              {open === candidate.externalId && (
-                <div className="buckets">
-                  <section className="card">
-                    <h2>
-                      Ingredients <span className="count">{candidate.ingredients.length}</span>
-                    </h2>
-                    <ul>
-                      {candidate.ingredients.map((ingredient, index) => (
-                        <li key={index}>
-                          <span className="title">{ingredient.item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-
-                  <section className="card">
-                    <h2>
-                      Method <span className="count">{candidate.steps.length}</span>
-                    </h2>
-                    <ol className="steps">
-                      {candidate.steps.map((step, index) => (
-                        <li key={index}>{step}</li>
-                      ))}
-                    </ol>
-                  </section>
-                </div>
-              )}
-
-              {candidate.imageUrl && <img className="dish-image" src={candidate.imageUrl} alt="" />}
-            </section>
-          ))}
-
-          {/* Selections survive paging, so wandering off page one to look for
-              something better costs nothing. */}
-          <div className="toolbar">
-            <button
-              type="button"
-              className="ghost"
-              disabled={busy || offset === 0}
-              onClick={() => run(submitted, Math.max(0, offset - pageSize))}
-            >
-              ‹ Previous
-            </button>
-
-            <p className="today">Page {pageNumber}</p>
-
-            <button
-              type="button"
-              className="ghost"
-              disabled={busy || !hasMore}
-              onClick={() => run(submitted, offset + pageSize)}
-            >
-              Next ›
-            </button>
-          </div>
-        </>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy || !hasMore}
+            onClick={() => run(submitted, offset + pageSize)}
+          >
+            Next <ChevronRight />
+          </button>
+        </div>
       )}
+
+      <RecipeCatalog onLoaded={onCatalogLoaded} />
     </>
+  );
+
+  return (
+    <Page
+      error={error}
+      actions={
+        candidates !== null &&
+        candidates.length > 0 && (
+          <button type="button" disabled={busy || selected.length === 0} onClick={save}>
+            {selected.length === 0 ? 'Tick the ones to save' : `Save ${selected.length} to library`}
+          </button>
+        )
+      }
+    >
+      <Split
+        open={picked !== undefined}
+        detailKey={shown?.externalId ?? 'none'}
+        backLabel="All results"
+        onBack={() => setOpen(null)}
+        list={list}
+      >
+        {shown === undefined ? (
+          <p className="empty">Search for a dish to override this week's rotation.</p>
+        ) : (
+          <article className="detail">
+            <header className="detail-head">
+              <h2>{shown.title}</h2>
+
+              {/* Joined rather than concatenated: catalog dishes have no time
+                  or servings, and the old version left a dangling "·". */}
+              <p className="muted">
+                {[
+                  shown.readyMinutes !== null ? `${shown.readyMinutes} min` : null,
+                  shown.servings !== null ? `serves ${shown.servings}` : null,
+                  `${shown.ingredients.length} ingredients`,
+                  `${shown.steps.length} steps`,
+                ]
+                  .filter((part) => part !== null)
+                  .join(' · ')}
+              </p>
+
+              <div className="actions">
+                <button type="button" className="ghost" onClick={() => toggle(shown)}>
+                  {isSelected(shown) ? <Check /> : <Plus />} {isSelected(shown) ? 'Selected' : 'Select to save'}
+                </button>
+              </div>
+            </header>
+
+            {shown.imageUrl && <img className="dish-image" src={shown.imageUrl} alt="" />}
+
+            <div className="columns">
+              <section className="block">
+                <h3>Ingredients</h3>
+                <ul className="bullets">
+                  {shown.ingredients.map((ingredient, index) => (
+                    <li key={index}>{ingredient.item}</li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="block">
+                <h3>Method</h3>
+                <ol className="method">
+                  {shown.steps.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              </section>
+            </div>
+          </article>
+        )}
+      </Split>
+    </Page>
   );
 }

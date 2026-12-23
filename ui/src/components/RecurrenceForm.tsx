@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { createRecurrence, updateRecurrence } from '../api';
+import { FormSheet } from '../ui/Sheet';
 import { AnchorMode, RuleType } from '../types';
 import type { Recurrence, RecurrenceAnchorMode, RecurrenceRuleType, TaskDomain } from '../types';
 
@@ -10,11 +11,13 @@ export default function RecurrenceForm({
   domains,
   recurrence,
   onSaved,
+  onDelete,
   onCancel,
 }: {
   domains: TaskDomain[];
   recurrence: Recurrence | null;
   onSaved: () => void;
+  onDelete?: () => void;
   onCancel: () => void;
 }) {
   const [domainId, setDomainId] = useState(recurrence?.domainId ?? domains[0]?.id ?? 0);
@@ -28,22 +31,14 @@ export default function RecurrenceForm({
   const [timeOfDay, setTimeOfDay] = useState(recurrence?.timeOfDay?.slice(0, 5) ?? '');
   const [startsOn, setStartsOn] = useState(recurrence?.startsOn ?? '');
   const [endsOn, setEndsOn] = useState(recurrence?.endsOn ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const toggleDay = (day: number) =>
     setDaysOfWeek((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort()));
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-
+  async function submit() {
     if (ruleType === RuleType.DaysOfWeek && daysOfWeek.length === 0) {
-      setError('Pick at least one weekday');
-      return;
+      throw new Error('Pick at least one weekday');
     }
-
-    setBusy(true);
-    setError(null);
 
     const draft = {
       domainId,
@@ -62,20 +57,18 @@ export default function RecurrenceForm({
       endsOn: endsOn === '' ? null : endsOn,
     };
 
-    try {
-      await (recurrence ? updateRecurrence(recurrence.id, draft) : createRecurrence(draft));
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the recurrence');
-    } finally {
-      setBusy(false);
-    }
+    await (recurrence ? updateRecurrence(recurrence.id, draft) : createRecurrence(draft));
+    onSaved();
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
-      <h2>{recurrence ? 'Edit recurrence' : 'New recurrence'}</h2>
-
+    <FormSheet
+      title={recurrence ? 'Edit recurring' : 'New recurring'}
+      disabled={domainId === 0}
+      onSubmit={submit}
+      onClose={onCancel}
+      onDelete={onDelete}
+    >
       <label>
         Domain
         <select
@@ -93,7 +86,7 @@ export default function RecurrenceForm({
 
       <label>
         Title
-        <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={500} autoFocus />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={500} />
       </label>
 
       <label>
@@ -178,17 +171,6 @@ export default function RecurrenceForm({
           <input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
         </label>
       </div>
-
-      {error && <p className="error">{error}</p>}
-
-      <div className="actions">
-        <button type="submit" disabled={busy || domainId === 0}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="link" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

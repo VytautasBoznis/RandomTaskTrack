@@ -13,12 +13,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { money as wholeMoney } from '../format';
 import type { FinanceTarget, ProjectionPoint } from '../types';
 
 /**
  * Categorical slots 1-5, stepped for a dark surface, assigned in fixed order
  * per chart — never cycled, never by rank. Validated as a set against this
- * app's card surface (#1e2127) on the adjacent pairlist the stack actually
+ * app's card surface (#1f2726) on the adjacent pairlist the stack actually
  * puts on screen: worst CVD ΔE 8.4, worst normal-vision ΔE 19.3, all five
  * ≥ 3:1 contrast.
  *
@@ -26,7 +27,7 @@ import type { FinanceTarget, ProjectionPoint } from '../types';
  * no sixth hue in the ramp clears the all-pairs floors against these five.
  * That is why net worth below is drawn in ink instead — see NET.
  */
-const SERIES = {
+export const SERIES = {
   one: '#3987e5',
   two: '#d95926',
   three: '#199e70',
@@ -36,9 +37,9 @@ const SERIES = {
 
 // Chrome stays in ink, never in a series colour — a coloured mark beside a
 // label carries identity, the text does not.
-const GRID = '#2c313a';
-const AXIS = '#8b93a1';
-const SURFACE = '#1e2127';
+const GRID = '#34403d';
+const AXIS = '#a3afaa';
+const SURFACE = '#1f2726';
 
 /**
  * Net worth is not a sixth category, it is the total of the other five, so it
@@ -47,14 +48,25 @@ const SURFACE = '#1e2127';
  * colour, which is what keeps it legible to a reader who cannot separate the
  * hues at all. Distinct from AXIS, which the target rules use.
  */
-const NET = '#e6e8ec';
+const NET = '#eeeee6';
 
-const money = (value: number, currency: string) =>
-  new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+/**
+ * By name, because Recharts would take a series' colour from its stroke, and
+ * the stroke of a stacked area here is the gap between fills: every swatch came
+ * out in the colour of the card behind it.
+ */
+const COLOURS: Record<string, string> = {
+  Cash: SERIES.one,
+  Deposits: SERIES.two,
+  Holdings: SERIES.three,
+  Property: SERIES.four,
+  Owed: SERIES.five,
+  'Net worth': NET,
+  In: SERIES.one,
+  Out: SERIES.two,
+};
+
+const money = (value: number, currency: string) => wholeMoney(value, currency, 0);
 
 const monthLabel = (month: string) =>
   new Date(`${month}T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
@@ -77,7 +89,7 @@ function ChartTooltip({
   absolute = [],
 }: {
   active?: boolean;
-  payload?: { name?: string; value?: number; color?: string }[];
+  payload?: { name?: string; value?: number }[];
   label?: string;
   currency: string;
   absolute?: string[];
@@ -95,13 +107,26 @@ function ChartTooltip({
 
         return (
           <p key={item.name}>
-            <span className="chart-swatch" style={{ background: item.color }} />
+            <span className="chart-swatch" style={{ background: COLOURS[item.name ?? ''] }} />
             {item.name}
             <b>{money(flip ? Math.abs(value) : value, currency)}</b>
           </p>
         );
       })}
     </div>
+  );
+}
+
+function ChartLegend({ names }: { names: string[] }) {
+  return (
+    <ul className="chart-legend">
+      {names.map((name) => (
+        <li key={name}>
+          <span className="chart-swatch" style={{ background: COLOURS[name] }} />
+          {name}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -144,6 +169,14 @@ export function NetWorthChart({
   const hasAssets = rows.some((r) => (r.assets ?? 0) !== 0);
   const hasDebts = rows.some((r) => (r.debts ?? 0) !== 0);
 
+  const names = [
+    'Cash',
+    'Deposits',
+    'Holdings',
+    ...(hasAssets ? ['Property'] : []),
+    ...(hasDebts ? ['Owed', 'Net worth'] : []),
+  ];
+
   const first = rows[0];
   const last = rows[rows.length - 1];
 
@@ -179,7 +212,7 @@ export function NetWorthChart({
           tickFormatter={(v: number) => money(v, currency)}
         />
         <Tooltip content={<ChartTooltip currency={currency} absolute={['Owed']} />} />
-        <Legend iconType="square" wrapperStyle={{ paddingTop: 8 }} />
+        <Legend content={<ChartLegend names={names} />} />
 
         {/* The axis has to be visible once anything hangs below it: it is the
             line the two halves are read against. */}
@@ -236,7 +269,9 @@ export function NetWorthChart({
             type="monotone"
             dataKey="owed"
             name="Owed"
-            stackId="net"
+            // Its own stack: once paid off it is zero, which the shared one
+            // counts as positive and lifts to the top of the pile.
+            stackId="owed"
             stroke={SURFACE}
             strokeWidth={2}
             fill={SERIES.five}
@@ -333,7 +368,7 @@ export function CashFlowChart({ points, currency }: { points: ProjectionPoint[];
           cursor={{ fill: 'rgba(255,255,255,0.04)' }}
           content={<ChartTooltip currency={currency} absolute={['Out']} />}
         />
-        <Legend iconType="square" wrapperStyle={{ paddingTop: 8 }} />
+        <Legend content={<ChartLegend names={['In', 'Out']} />} />
         <ReferenceLine y={0} stroke={GRID} strokeWidth={1} />
 
         {firstProjected && (
@@ -342,7 +377,7 @@ export function CashFlowChart({ points, currency }: { points: ProjectionPoint[];
             stroke={AXIS}
             strokeWidth={1}
             strokeDasharray="4 4"
-            label={{ value: 'projected', position: 'insideTopRight', fill: AXIS, fontSize: 12 }}
+            label={{ value: 'projected', position: 'insideTopLeft', fill: AXIS, fontSize: 12 }}
           />
         )}
 
@@ -369,7 +404,7 @@ export function ProjectionTable({ points, currency }: { points: ProjectionPoint[
 
   return (
     <>
-      <button type="button" className="ghost" onClick={() => setOpen(!open)}>
+      <button type="button" className="ghost more" onClick={() => setOpen(!open)}>
         {open ? 'Hide the numbers' : 'Show the numbers'}
       </button>
 
@@ -394,7 +429,7 @@ export function ProjectionTable({ points, currency }: { points: ProjectionPoint[
                 <tr key={p.month} className={p.isActual ? 'actual' : undefined}>
                   <td>
                     {monthLabel(p.month)}
-                    {p.isActual && <span className="tag">actual</span>}
+                    {p.isActual && <span className="badge">Actual</span>}
                   </td>
                   <td>{money(p.income, currency)}</td>
                   <td>{money(p.expenses, currency)}</td>

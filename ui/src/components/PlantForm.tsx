@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { createPlant, updatePlant } from '../api';
 import { prepare, type CapturedPhoto } from '../photo';
+import { FormSheet } from '../ui/Sheet';
 import { PlantKinds } from '../types';
 import type { Plant, PlantKind } from '../types';
 
@@ -33,8 +34,7 @@ export default function PlantForm({
   const [acquiredOn, setAcquiredOn] = useState(plant?.acquiredOn ?? '');
   const [notes, setNotes] = useState(plant?.notes ?? '');
   const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   // The preview is a data URL rather than an object URL, so there is nothing to
   // revoke — but a photo swapped out mid-form should not linger in state.
@@ -45,69 +45,64 @@ export default function PlantForm({
       return;
     }
 
-    setError(null);
+    setPhotoError(null);
 
     try {
       setPhoto(await prepare(file));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not read that photo');
+      setPhotoError(e instanceof Error ? e.message : 'Could not read that photo');
     }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-
-    try {
-      if (plant) {
-        const saved = await updatePlant(plant.id, {
-          kind,
-          name: name.trim(),
-          location: location.trim() === '' ? null : location.trim(),
-          species: species.trim() === '' ? null : species.trim(),
-          latinName: latinName.trim() === '' ? null : latinName.trim(),
-          acquiredOn: acquiredOn === '' ? null : acquiredOn,
-          notes,
-        });
-
-        onSaved(saved, null);
-        return;
-      }
-
-      const created = await createPlant({
+  async function submit() {
+    if (plant) {
+      const saved = await updatePlant(plant.id, {
         kind,
         name: name.trim(),
         location: location.trim() === '' ? null : location.trim(),
-        description: description.trim() === '' ? null : description.trim(),
-        imageBase64: photo?.base64 ?? null,
-        mediaType: photo?.mediaType ?? null,
+        species: species.trim() === '' ? null : species.trim(),
+        latinName: latinName.trim() === '' ? null : latinName.trim(),
         acquiredOn: acquiredOn === '' ? null : acquiredOn,
-        notes: notes.trim() === '' ? null : notes,
+        notes,
       });
 
-      onSaved(created.plant, created.researchError);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the plant');
-    } finally {
-      setBusy(false);
+      onSaved(saved, null);
+      return;
     }
+
+    const created = await createPlant({
+      kind,
+      name: name.trim(),
+      location: location.trim() === '' ? null : location.trim(),
+      description: description.trim() === '' ? null : description.trim(),
+      imageBase64: photo?.base64 ?? null,
+      mediaType: photo?.mediaType ?? null,
+      acquiredOn: acquiredOn === '' ? null : acquiredOn,
+      notes: notes.trim() === '' ? null : notes,
+    });
+
+    onSaved(created.plant, created.researchError);
   }
 
   const seed = kind === PlantKinds.SeedPacket;
 
   return (
-    <form className="card task-form" onSubmit={submit}>
-      <h2>{plant ? 'Edit' : 'New'}</h2>
-
+    <FormSheet
+      title={plant ? `Edit ${plant.name}` : 'New plant'}
+      // The create path waits on the lookup, which searches the web and is
+      // seconds rather than milliseconds — "Saving" would look like a hang.
+      busyLabel={plant ? 'Saving…' : 'Looking it up…'}
+      onSubmit={submit}
+      onClose={onCancel}
+    >
       {/* Editing offers this too: it is how a packet becomes a plant once it
           has come up, keeping its photos and its tasks. */}
-      <div className="seg">
+      <div className="segments">
         {KINDS.map((option) => (
           <button
             key={option.id}
             type="button"
-            className={option.id === kind ? 'tab selected' : 'tab'}
+            aria-pressed={option.id === kind}
             onClick={() => setKind(option.id)}
           >
             {option.label}
@@ -123,7 +118,6 @@ export default function PlantForm({
             onChange={(e) => setName(e.target.value)}
             required
             maxLength={200}
-            autoFocus
             placeholder={seed ? 'Tomatoes from the market' : 'The big one in the hall'}
           />
         </label>
@@ -163,13 +157,14 @@ export default function PlantForm({
               capture="environment"
               onChange={(e) => pick(e.target.files?.[0])}
             />
-            <small className="notes">
+            <small>
               {seed
                 ? "Point it at the front of the packet. The variety name is what's needed — the small print gets looked up."
                 : 'A clear shot of the leaves identifies it better than a description does.'}
             </small>
           </label>
 
+          {photoError && <p className="error">{photoError}</p>}
           {photo && <img className="photo preview" src={photo.previewUrl} alt="" />}
 
           <label>
@@ -185,7 +180,7 @@ export default function PlantForm({
                   : 'Big glossy split leaves, climbs, came from the market in a plastic pot.'
               }
             />
-            <small className="notes">
+            <small>
               Optional if there is a photo. With neither, it gets added unidentified and can be looked up later.
             </small>
           </label>
@@ -203,19 +198,6 @@ export default function PlantForm({
         Your notes
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
       </label>
-
-      {error && <p className="error">{error}</p>}
-
-      <div className="actions">
-        <button type="submit" disabled={busy}>
-          {/* The create path waits on the lookup, which searches the web and is
-              seconds rather than milliseconds — "Saving" would look like a hang. */}
-          {busy ? (plant ? 'Saving…' : 'Looking it up…') : 'Save'}
-        </button>
-        <button type="button" className="link" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

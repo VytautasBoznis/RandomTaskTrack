@@ -1,162 +1,96 @@
-import { useCallback, useEffect, useState } from 'react';
-import { createDeposit, deleteDeposit, getFinanceOverview } from '../api';
-import { useApiError } from '../hooks';
+import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { createDeposit, deleteDeposit } from '../api';
+import { money, shortDate, todayIso } from '../format';
+import { useBusy } from '../hooks';
+import { confirmFirst } from '../ui/confirm';
+import { FormSheet } from '../ui/Sheet';
 import { COMPOUNDING_LABELS } from '../types';
 import type { Account, Compounding, Currency, Deposit } from '../types';
-
-const today = () => new Date().toISOString().slice(0, 10);
+import type { AssetDetailProps } from './FinanceAssets';
 
 /**
  * ISO dates compare as strings. A dated deposit that has not reached its date
  * is money in flight — the balance it came out of is already down by the
  * principal, and the account it lands in has not been credited yet.
  */
-const statusOf = (deposit: Deposit, asOf: string) =>
+export const statusOf = (deposit: Deposit, asOf: string) =>
   deposit.maturesOn === null ? 'Open-ended' : deposit.maturesOn > asOf ? 'Maturing' : 'Matured';
 
-export default function FinanceDeposits({ onUnauthorized }: { onUnauthorized: () => void }) {
-  const { error, setError, fail } = useApiError(onUnauthorized);
-  const [deposits, setDeposits] = useState<Deposit[] | null>(null);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [currencies, setCurrencies] = useState<Currency[]>([]);
-  const [baseCurrency, setBaseCurrency] = useState('EUR');
-  const [asOf, setAsOf] = useState(today());
-  const [adding, setAdding] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+export function DepositDetail({ item: deposit, overview, onDeleted, fail }: AssetDetailProps<Deposit>) {
+  const { busy, run } = useBusy(fail);
 
-  const reload = useCallback(
-    () =>
-      getFinanceOverview()
-        .then((o) => {
-          setDeposits(o.deposits);
-          setAccounts(o.accounts);
-          setCurrencies(o.currencies);
-          setBaseCurrency(o.baseCurrency);
-          setAsOf(o.today);
-        })
-        .catch(fail),
-    [fail],
-  );
+  const status = statusOf(deposit, overview.today);
+  const source = overview.accounts.find((a) => a.id === deposit.sourceAccountId);
+  const target = overview.accounts.find((a) => a.id === deposit.targetAccountId);
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  async function onDelete(deposit: Deposit) {
-    if (
-      !window.confirm(
-        `Delete "${deposit.name}"? The principal goes back to the account it came out of.`,
-      )
-    ) {
-      return;
+  async function onDelete() {
+    if (await confirmFirst(`Delete "${deposit.name}"? The principal goes back to the account it came out of.`)) {
+      run('delete', async () => {
+        await deleteDeposit(deposit.id);
+        await onDeleted();
+      });
     }
-
-    setBusyId(deposit.id);
-    setError(null);
-
-    try {
-      await deleteDeposit(deposit.id);
-      await reload();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  if (!deposits) {
-    return error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>;
   }
 
   return (
-    <>
-      <div className="toolbar">
-        <p className="today">
-          A deposit moves its own money: out of one account now, back into another with the
-          interest on the day it matures.
-        </p>
-        <button type="button" onClick={() => setAdding(true)}>
-          Add deposit
-        </button>
-      </div>
+    <article className="detail">
+      <header className="detail-head">
+        <h2>
+          {deposit.name}
+          <span className="badge">{status}</span>
+        </h2>
+        <p className="figure">{money(deposit.principal, deposit.currency)}</p>
 
-      {error && <p className="error">{error}</p>}
+        <div className="actions">
+          <button type="button" className="danger" disabled={busy !== null} onClick={onDelete}>
+            <Trash2 /> Delete
+          </button>
+        </div>
+      </header>
 
-      {adding && (
-        <DepositForm
-          accounts={accounts}
-          currencies={currencies}
-          baseCurrency={baseCurrency}
-          onSaved={() => {
-            setAdding(false);
-            reload();
-          }}
-          onCancel={() => setAdding(false)}
-          onError={fail}
-        />
-      )}
+      <dl className="facts">
+        <div>
+          <dt>Rate</dt>
+          <dd>{deposit.annualRate}% a year</dd>
+        </div>
+        <div>
+          <dt>Compounding</dt>
+          <dd>{COMPOUNDING_LABELS[deposit.compounding]}</dd>
+        </div>
+        <div>
+          <dt>Opened</dt>
+          <dd>{shortDate(deposit.openedOn)}</dd>
+        </div>
+        {deposit.maturesOn !== null && (
+          <div>
+            <dt>{status === 'Maturing' ? 'Matures' : 'Matured'}</dt>
+            <dd>{shortDate(deposit.maturesOn)}</dd>
+          </div>
+        )}
+      </dl>
 
-      {deposits.length === 0 ? (
-        <p className="empty">No deposits.</p>
-      ) : (
-        <section className="card">
-          <ul>
-            {deposits.map((deposit) => {
-              const status = statusOf(deposit, asOf);
-              const source = accounts.find((a) => a.id === deposit.sourceAccountId);
-              const target = accounts.find((a) => a.id === deposit.targetAccountId);
-
-              return (
-                <li key={deposit.id}>
-                  <span className="title">
-                    {deposit.name}
-                    <span className="kind">{status}</span>
-                  </span>
-                  <span className="notes">
-                    {deposit.principal.toLocaleString()} {deposit.currency} at {deposit.annualRate}% ·{' '}
-                    {COMPOUNDING_LABELS[deposit.compounding]} · opened {deposit.openedOn}
-                    {deposit.maturesOn !== null &&
-                      ` · ${status === 'Maturing' ? 'matures' : 'matured'} ${deposit.maturesOn}`}
-                  </span>
-                  <span className="notes">
-                    {source === undefined
-                      ? 'Not tied to an account — its transfer was logged by hand.'
-                      : `Out of ${source.name}, back into ${target?.name ?? source.name}`}
-                  </span>
-                  <span className="actions">
-                    <button
-                      type="button"
-                      className="danger"
-                      disabled={busyId === deposit.id}
-                      onClick={() => onDelete(deposit)}
-                    >
-                      Delete
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-    </>
+      <p className="muted">
+        {source === undefined
+          ? 'Not tied to an account. Its transfer was logged by hand.'
+          : `Comes out of ${source.name} and goes back into ${target?.name ?? source.name}, with the interest, on the day it matures.`}
+      </p>
+    </article>
   );
 }
 
-function DepositForm({
+export function DepositForm({
   accounts,
   currencies,
   baseCurrency,
   onSaved,
   onCancel,
-  onError,
 }: {
   accounts: Account[];
   currencies: Currency[];
   baseCurrency: string;
-  onSaved: () => void;
+  onSaved: (id: string) => void;
   onCancel: () => void;
-  onError: (e: unknown) => void;
 }) {
   const [name, setName] = useState('');
   const [sourceAccountId, setSourceAccountId] = useState(accounts[0]?.id ?? '');
@@ -168,39 +102,29 @@ function DepositForm({
   const [currency, setCurrency] = useState(baseCurrency);
   const [annualRate, setAnnualRate] = useState('');
   const [compounding, setCompounding] = useState<Compounding>(3);
-  const [openedOn, setOpenedOn] = useState(today());
+  const [openedOn, setOpenedOn] = useState(todayIso());
   const [maturesOn, setMaturesOn] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
+  async function submit() {
+    const { deposit } = await createDeposit({
+      name,
+      principal: Number(principal),
+      currency,
+      annualRate: Number(annualRate),
+      compounding,
+      openedOn,
+      maturesOn: maturesOn === '' ? null : maturesOn,
+      sourceAccountId: sourceAccountId === '' ? null : sourceAccountId,
+      targetAccountId:
+        sourceAccountId === '' || targetAccountId === '' ? null : targetAccountId,
+      note: null,
+    });
 
-    try {
-      await createDeposit({
-        name,
-        principal: Number(principal),
-        currency,
-        annualRate: Number(annualRate),
-        compounding,
-        openedOn,
-        maturesOn: maturesOn === '' ? null : maturesOn,
-        sourceAccountId: sourceAccountId === '' ? null : sourceAccountId,
-        targetAccountId:
-          sourceAccountId === '' || targetAccountId === '' ? null : targetAccountId,
-        note: null,
-      });
-
-      onSaved();
-    } catch (e) {
-      onError(e);
-    } finally {
-      setSaving(false);
-    }
+    onSaved(deposit.id);
   }
 
   return (
-    <form className="card task-form" onSubmit={submit}>
+    <FormSheet title="New deposit" onSubmit={submit} onClose={onCancel}>
       <div className="row">
         <label>
           Out of
@@ -304,14 +228,6 @@ function DepositForm({
         </label>
       </div>
 
-      <div className="actions">
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </FormSheet>
   );
 }

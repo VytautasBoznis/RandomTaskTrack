@@ -34,8 +34,13 @@ model already knows.
 cd ui && npm install && npm run dev   # :3000, proxies /api to :5080
 ```
 
-A stub: sign in, then one `/api/tasks/dashboard` call rendered into buckets.
-Creating and completing tasks is still API-only.
+A rail of sections, each with one to three views, at `#/section/view/item`, so
+Back and reload keep your place. Lists open beside what is picked, or one at a
+time where there is no room for both. Forms open in a side sheet.
+
+A new scope is one entry in `ui/src/sections.tsx`: that gives it the rail
+button, the URL, the colour and the view switcher. `Page`, `Split` and
+`FormSheet` in `ui/src/ui/` are the pieces its screens are built from.
 
 ### First user
 

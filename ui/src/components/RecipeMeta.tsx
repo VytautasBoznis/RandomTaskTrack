@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Star } from 'lucide-react';
 import { NOT_PICKED } from '../types';
 import type { RecipeMetaDraft } from '../types';
 
@@ -67,49 +68,54 @@ export default function RecipeMeta({
 
   return (
     <div className="meta">
-      <div className="stars">
+      <div className="stars" role="group" aria-label="Rating">
         {STARS.map((star) => (
           <button
             key={star}
             type="button"
             className={draftRating !== null && star <= draftRating ? 'star on' : 'star'}
-            title={`${star} out of 5`}
+            aria-label={`${star} out of 5`}
+            aria-pressed={draftRating === star}
             // Clicking the current rating again clears it.
             onClick={() => setDraftRating(draftRating === star ? null : star)}
           >
-            ★
+            <Star />
           </button>
         ))}
-        {draftRating === null && <span className="notes">Not rated</span>}
+        {draftRating === null && <span className="muted">Not rated</span>}
       </div>
 
-      <textarea
-        rows={2}
-        placeholder="How did it go? Too salty, halve the pancetta…"
-        value={draftNotes}
-        onChange={(e) => setDraftNotes(e.target.value)}
-      />
+      <label>
+        Notes
+        <textarea
+          rows={3}
+          placeholder="How did it go? Too salty, halve the pancetta…"
+          value={draftNotes}
+          onChange={(e) => setDraftNotes(e.target.value)}
+        />
+      </label>
 
-      <input
-        type="text"
-        placeholder="Tags, comma separated — quick, one pot, freezes well"
-        value={draftTags}
-        onChange={(e) => setDraftTags(e.target.value)}
-      />
+      <label>
+        Tags, comma separated
+        <input
+          type="text"
+          placeholder="quick, one pot, freezes well"
+          value={draftTags}
+          onChange={(e) => setDraftTags(e.target.value)}
+        />
+      </label>
 
       <div className="actions">
-        <button type="button" className="ghost" disabled={!dirty || busy} onClick={save}>
-          {busy ? 'Saving…' : dirty ? 'Save notes' : 'Saved'}
+        <button type="button" disabled={!dirty || busy} onClick={save}>
+          {busy ? 'Saving…' : dirty ? 'Save' : 'Saved'}
         </button>
 
-        <button type="button" className="link" onClick={toggleSkip}>
+        <button type="button" className="ghost" onClick={toggleSkip}>
           {skipped ? 'Put back in the rotation' : 'Never offer this again'}
         </button>
-
-        {skipped && (
-          <span className="notes">Stays in the library and in search — just never rerolled.</span>
-        )}
       </div>
+
+      {skipped && <p className="muted">Stays in the library and in search, just never rerolled.</p>}
     </div>
   );
 }

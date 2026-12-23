@@ -5,7 +5,7 @@ import type { CatalogStatus } from '../types';
 const n = (value: number) => value.toLocaleString();
 
 /**
- * The bulk catalog panel. Sits above search because that is the thing it
+ * The bulk catalog panel. Sits under search because that is the thing it
  * changes: Spoonacular is thin outside Western food (ramen 5, pad thai 0),
  * the catalog is not (1,061 and 490).
  *
@@ -75,50 +75,41 @@ export default function RecipeCatalog({ onLoaded }: { onLoaded: () => void }) {
     status.sourceRows > 0 ? Math.min(100, Math.round((status.rowsRead / status.sourceRows) * 100)) : 0;
 
   return (
-    <section className="card catalog">
-      <div className="note-head">
-        <h2>Local catalog</h2>
-
-        <span className="actions">
-          {status.loaded > 0 && !status.isRunning && (
-            <span className="due">{n(status.loaded)} recipes loaded</span>
-          )}
-
-          <button type="button" disabled={busy || status.isRunning} onClick={start}>
-            {status.isRunning
-              ? 'Loading…'
-              : status.loaded > 0
-                ? 'Check for new'
-                : `Load ${n(status.sourceRows)} recipes`}
-          </button>
-        </span>
-      </div>
+    <section className="offer">
+      <h3>Local catalog</h3>
 
       {status.isRunning ? (
         <>
-          <div className="progress">
-            <div className="progress-bar" style={{ width: `${percent}%` }} />
-          </div>
-          <p className="notes">
-            {n(status.rowsRead)} of ~{n(status.sourceRows)} rows read ({percent}%). Runs on the server — you can
-            leave this tab.
+          <progress value={percent} max={100} />
+          <p className="muted">
+            {n(status.rowsRead)} of ~{n(status.sourceRows)} rows read ({percent}%). Runs on the server, so you can
+            leave this screen.
           </p>
         </>
       ) : status.loaded > 0 ? (
-        <p className="notes">
-          Search reads this first, falling back to the online source when it finds nothing.
+        <p className="muted">
+          {n(status.loaded)} recipes loaded. Search reads these first and falls back to the online source when it
+          finds nothing.
           {status.finishedAt !== null &&
             (status.rowsAdded > 0
               ? ` Last run added ${n(status.rowsAdded)} new.`
               : ' Last run found nothing new.')}
         </p>
       ) : (
-        <p className="notes">
-          Not loaded. The online source is thin outside Western cooking — "ramen" finds 5 dishes there and 1,061
+        <p className="muted">
+          Not loaded. The online source is thin outside Western cooking: "ramen" finds 5 dishes there and 1,061
           here. Roughly 2GB, streamed straight into the database; it takes about ten minutes and runs in the
           background.
         </p>
       )}
+
+      <button type="button" className="ghost" disabled={busy || status.isRunning} onClick={start}>
+        {status.isRunning
+          ? 'Loading…'
+          : status.loaded > 0
+            ? 'Check for new'
+            : `Load ${n(status.sourceRows)} recipes`}
+      </button>
 
       {(error ?? status.error) !== null && <p className="error">{error ?? status.error}</p>}
     </section>

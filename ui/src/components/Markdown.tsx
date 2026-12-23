@@ -15,7 +15,7 @@ export default function Markdown({ children }: { children: string }) {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          // Links are external by definition here — the app has no routes.
+          // A link in a note is always to somewhere outside the app.
           a: ({ href, children: label }) => (
             <a href={href} target="_blank" rel="noreferrer">
               {label}

@@ -121,7 +121,12 @@
       "Bash(curl -s '__TRACKED_VAR__/finance/projection?months=24&historyMonths=6&stockGrowth=5' -H 'Authorization: Bearer __TRACKED_VAR__')",
       "Bash(curl -s __TRACKED_VAR__/finance/overview -H 'Authorization: Bearer __TRACKED_VAR__')",
       "Bash(curl -s -o /dev/null -w \"api: %{http_code}\\\\n\" http://localhost:5099/health)",
-      "Bash(taskkill //IM RandomTaskTrack.API.exe //F)"
+      "Bash(taskkill //IM RandomTaskTrack.API.exe //F)",
+      "Bash(grep -v -E '\\\\.\\(png|ico|svg\\)$')",
+      "Bash(xargs wc -l)",
+      "Bash(node shoot.mjs board,cash)",
+      "Bash(node mock.mjs)",
+      "Bash(timeout 55 node empty.mjs)"
     ]
   }
 }
