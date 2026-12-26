@@ -3,7 +3,6 @@ import { Ellipsis, LogOut } from 'lucide-react';
 import { clearToken, getToken } from './api';
 import Login from './components/Login';
 import Register from './components/Register';
-import { HUES, hueStyle } from './hues';
 import { href, useRoute } from './routes';
 import { SECTIONS, type Section } from './sections';
 import { ConfirmHost } from './ui/confirm';
@@ -20,7 +19,6 @@ function NavLink({ section, current, onPick }: { section: Section; current: bool
     <a
       className="nav-link"
       href={href(section.id)}
-      style={hueStyle(section.hue)}
       aria-current={current ? 'page' : undefined}
       onClick={onPick}
     >
@@ -51,7 +49,7 @@ export default function App() {
 
   if (!signedIn) {
     return (
-      <main className="gate" style={hueStyle(HUES.today)}>
+      <main className="gate">
         <h1>RandomTaskTrack</h1>
         {registering ? (
           <Register onSignedIn={signIn} onCancel={() => setRegistering(false)} />
@@ -68,8 +66,10 @@ export default function App() {
   const overflow = SECTIONS.slice(BAR_COUNT);
 
   return (
-    <div className="shell" style={hueStyle(section.hue)}>
+    <div className="shell">
       <nav className="rail" aria-label="Sections">
+        <div className="brand">RandomTaskTrack</div>
+
         {SECTIONS.map((s) => (
           <NavLink key={s.id} section={s} current={s === section} />
         ))}

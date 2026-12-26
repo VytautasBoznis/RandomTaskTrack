@@ -1,23 +1,20 @@
 import type { CSSProperties } from 'react';
 
 /**
- * One chalk colour per scope, and the same one everywhere that scope turns up:
- * its button in the rail, its own screens, and its tasks on the Today board.
- * Always beside a name or an icon — never the only thing telling two apart.
+ * One label colour per scope, for the small mark beside its name wherever scopes
+ * are mixed: the board, the schedules, the log. Controls never take it; they are
+ * all the one accent.
  */
-export const HUES = {
-  today: '#f0c95c',
-  house: '#79bdf0',
-  cooking: '#f5a463',
-  plants: '#8fd072',
-  finance: '#4fcdb5',
-  learning: '#b9a5f7',
-  notes: '#f0a0c6',
-  chat: '#a4bccb',
-  general: '#b6c0bb',
+const HUES = {
+  house: '#5b9be0',
+  cooking: '#d98a4e',
+  plants: '#6fae5c',
+  finance: '#3fae9c',
+  learning: '#9a86dc',
+  general: '#8b98a9',
 };
 
-/** Everything tinted reads `--hue`, so setting it re-colours a whole subtree. */
+/** The marks read `--hue`, so setting it colours every one in a subtree. */
 export const hueStyle = (hue: string) => ({ '--hue': hue }) as CSSProperties;
 
 /** Domains are rows in the database, so one this has never heard of is normal. */

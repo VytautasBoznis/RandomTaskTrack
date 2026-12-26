@@ -19,7 +19,7 @@ import type { FinanceTarget, ProjectionPoint } from '../types';
 /**
  * Categorical slots 1-5, stepped for a dark surface, assigned in fixed order
  * per chart — never cycled, never by rank. Validated as a set against this
- * app's card surface (#1f2726) on the adjacent pairlist the stack actually
+ * app's card surface (#141a22) on the adjacent pairlist the stack actually
  * puts on screen: worst CVD ΔE 8.4, worst normal-vision ΔE 19.3, all five
  * ≥ 3:1 contrast.
  *
@@ -37,9 +37,9 @@ export const SERIES = {
 
 // Chrome stays in ink, never in a series colour — a coloured mark beside a
 // label carries identity, the text does not.
-const GRID = '#34403d';
-const AXIS = '#a3afaa';
-const SURFACE = '#1f2726';
+const GRID = '#2a333f';
+const AXIS = '#94a0b0';
+const SURFACE = '#141a22';
 
 /**
  * Net worth is not a sixth category, it is the total of the other five, so it
@@ -48,7 +48,7 @@ const SURFACE = '#1f2726';
  * colour, which is what keeps it legible to a reader who cannot separate the
  * hues at all. Distinct from AXIS, which the target rules use.
  */
-const NET = '#eeeee6';
+const NET = '#e6eaf0';
 
 /**
  * By name, because Recharts would take a series' colour from its stroke, and

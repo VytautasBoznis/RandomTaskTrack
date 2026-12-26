@@ -42,7 +42,7 @@ Back and reload keep your place. Lists open beside what is picked, or one at a
 time where there is no room for both. Forms open in a side sheet.
 
 A new scope is one entry in `ui/src/sections.tsx`: that gives it the rail
-button, the URL, the colour and the view switcher. `Page`, `Split` and
+button, the URL and the view switcher. `Page`, `Split` and
 `FormSheet` in `ui/src/ui/` are the pieces its screens are built from.
 
 ### First user

@@ -1,33 +1,55 @@
-/* A chalkboard on the kitchen wall. Dark because it hangs in a room all day,
-   large-tapped because it is read and poked at arm's length, and coloured only
-   by scope: `--hue` is set wherever something belongs to one (see hues.ts), and
-   everything tinted below reads it.
+/* A console, not a noticeboard: neutral surfaces, hairlines between them, and one
+   accent for what can be pressed or is picked. Amber, red and green mean a
+   state. `--hue` is a scope's mark (see hues.ts) and colours nothing else.
+
+   Text is sized in rem and controls off `--tap`, so density is decided once, just
+   below: compact under a mouse, full size under a finger, because the wall
+   tablet is read and poked at arm's length.
 
    Layout is measured against the space a view gets (@container main), not the
    screen, because the rail takes a different bite out of each. The few @media
    rules are the ones that move the rail itself. */
 
 :root {
-  --bg: #151b1a;
-  --rail: #101514;
-  --card: #1f2726;
-  --raised: #2a3432;
-  --line: #34403d;
-  --text: #eeeee6;
-  --muted: #a3afaa;
-  --danger: #ff8d80;
-  --ink: #131816;
-  --hue: #f0c95c;
+  --bg: #0d1117;
+  --rail: #090c11;
+  --card: #141a22;
+  --raised: #1f2731;
+  --line: #2a333f;
+  --text: #e6eaf0;
+  --muted: #94a0b0;
+  --accent: #6cabff;
+  --solid: #2566d8;
+  --ok: #4cc38a;
+  --warn: #e0ac45;
+  --danger: #ff8078;
+  --danger-solid: #c93a37;
+  --ink: #ffffff;
+  --hue: #8b98a9;
 
   --gap: 20px;
-  --radius: 14px;
-  --radius-small: 10px;
+  --pad: 18px;
+  --radius: 8px;
+  --radius-small: 6px;
   --tap: 44px;
+  --box: 24px;
 
-  --body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
-  --display: 'Bricolage Grotesque Variable', var(--body);
+  --body: 'Inter Variable', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
   color-scheme: dark;
+  font-size: 17px;
+}
+
+@media (pointer: fine) {
+  :root {
+    --gap: 16px;
+    --pad: 16px;
+    --tap: 34px;
+    --box: 17px;
+
+    font-size: 14px;
+  }
 }
 
 * {
@@ -38,7 +60,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 17px/1.5 var(--body);
+  font: 1rem/1.5 var(--body);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -62,48 +84,51 @@ ul {
 h1,
 h2,
 .figure {
-  font-family: var(--display);
   line-height: 1.15;
   text-wrap: balance;
 }
 
 h1 {
-  font-size: 32px;
-  font-weight: 700;
+  font-size: 1.5rem;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 20px;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 h3 {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 small {
   color: var(--muted);
   display: block;
-  font-size: 15px;
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
 a {
-  color: var(--hue);
+  color: var(--accent);
   text-underline-offset: 3px;
 }
 
 svg {
   flex: none;
-  height: 20px;
-  width: 20px;
+  height: 1.15rem;
+  width: 1.15rem;
+}
+
+.lucide {
+  stroke-width: 1.75;
 }
 
 :focus-visible {
-  outline: 3px solid var(--hue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -124,7 +149,12 @@ svg {
 }
 
 .count {
-  color: var(--hue);
+  background: var(--raised);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 500 0.8125rem/1.5 var(--mono);
+  margin-left: 4px;
+  padding: 1px 6px;
 }
 
 .grow {
@@ -134,63 +164,68 @@ svg {
 }
 
 .amount {
-  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  font-size: 0.9375em;
   text-align: right;
   white-space: nowrap;
 }
 
 .amount.in {
-  color: var(--hue);
+  color: var(--ok);
 }
 
 .figure {
-  font-size: 30px;
-  font-weight: 650;
+  font-size: 1.625rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 .figure.hero {
-  font-size: 52px;
+  font-size: 2.25rem;
 }
 
 .badge {
   background: var(--raised);
-  border-radius: 6px;
-  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
   display: inline-block;
-  font: 600 14px/1.5 var(--body);
+  font: 500 0.8125rem/1.4 var(--body);
   letter-spacing: 0;
-  padding: 1px 8px;
+  padding: 1px 6px;
   vertical-align: middle;
 }
 
-h2 .badge,
-.item-title .badge {
+h2 .badge {
   margin-left: 8px;
 }
 
 .badge.watch {
-  background: color-mix(in oklab, var(--hue) 28%, var(--card));
+  background: color-mix(in oklab, var(--warn) 12%, var(--card));
+  border-color: color-mix(in oklab, var(--warn) 40%, var(--card));
+  color: var(--warn);
 }
 
 .badge.sick {
-  background: var(--danger);
-  color: var(--ink);
+  background: color-mix(in oklab, var(--danger) 12%, var(--card));
+  border-color: color-mix(in oklab, var(--danger) 40%, var(--card));
+  color: var(--danger);
 }
 
-/* A scope's name with its chalk mark. */
+/* A scope's name with its mark. */
 .domain::before {
   background: var(--hue);
-  border-radius: 50%;
+  border-radius: 2px;
   content: '';
   display: inline-block;
-  height: 9px;
+  height: 8px;
   margin-right: 7px;
-  width: 9px;
+  width: 8px;
 }
 
 .stars-read {
-  color: var(--hue);
+  color: var(--warn);
   letter-spacing: 1px;
 }
 
@@ -200,24 +235,20 @@ button,
 .button,
 .file-button {
   align-items: center;
-  background: var(--hue);
+  background: var(--solid);
   border: 1px solid transparent;
   border-radius: var(--radius-small);
   color: var(--ink);
   cursor: pointer;
   display: inline-flex;
   flex: none;
-  font: 650 16px/1.2 var(--body);
-  gap: 8px;
+  font: 500 1rem/1.2 var(--body);
+  gap: 7px;
   justify-content: center;
   min-height: var(--tap);
-  padding: 8px 16px;
+  padding: 6px 14px;
   text-decoration: none;
   transition: background 0.12s;
-}
-
-button:active:not(:disabled) {
-  transform: translateY(1px);
 }
 
 button:disabled {
@@ -228,6 +259,7 @@ button:disabled {
 .ghost,
 .file-button {
   background: var(--raised);
+  border-color: var(--line);
   color: var(--text);
 }
 
@@ -244,7 +276,8 @@ button:disabled {
 }
 
 .danger.solid {
-  background: var(--danger);
+  background: var(--danger-solid);
+  border-color: transparent;
   color: var(--ink);
 }
 
@@ -254,6 +287,10 @@ button:disabled {
 }
 
 @media (hover: hover) {
+  button:not([class]):hover:not(:disabled) {
+    background: color-mix(in oklab, var(--solid) 88%, white);
+  }
+
   .ghost:hover:not(:disabled),
   .file-button:hover {
     background: color-mix(in oklab, var(--raised) 85%, var(--text));
@@ -284,7 +321,7 @@ label {
   color: var(--muted);
   display: flex;
   flex-direction: column;
-  font-size: 16px;
+  font-size: 0.9375rem;
   gap: 6px;
 }
 
@@ -303,7 +340,7 @@ label.checkbox {
   cursor: pointer;
   flex: 1;
   flex-direction: row;
-  font-size: 17px;
+  font-size: 1rem;
   gap: 12px;
   min-height: 32px;
 }
@@ -316,12 +353,11 @@ textarea {
   border-radius: var(--radius-small);
   color: var(--text);
   font: inherit;
-  font-size: 17px;
+  font-size: 1rem;
   max-width: 100%;
-  /* What an input comes to anyway; a select left alone is 2px short of it. */
-  min-height: 46px;
+  min-height: var(--tap);
   min-width: 0;
-  padding: 9px 12px;
+  padding: 5px 10px;
 }
 
 select {
@@ -332,46 +368,56 @@ textarea {
   resize: vertical;
 }
 
+::file-selector-button {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  margin-right: 10px;
+}
+
 ::placeholder {
   color: color-mix(in oklab, var(--muted) 80%, transparent);
 }
 
 :is(input, select, textarea):focus {
-  border-color: var(--hue);
+  border-color: var(--accent);
   outline: none;
 }
 
 input[type='checkbox'] {
-  accent-color: var(--hue);
+  accent-color: var(--solid);
   flex: none;
-  height: 24px;
+  height: var(--box);
   margin: 0;
   min-height: 0;
   padding: 0;
-  width: 24px;
+  width: var(--box);
 }
 
 /* A few choices, one picked: the views of a section, or a filter. */
 .segments {
   background: var(--rail);
-  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 2px;
+  padding: 2px;
 }
 
 .segments > * {
   align-items: center;
   background: none;
-  border-radius: 8px;
+  border-radius: 4px;
   color: var(--muted);
   display: flex;
   flex: 1 1 auto;
-  font: 600 16px/1.2 var(--body);
+  font: 500 1rem/1.2 var(--body);
   justify-content: center;
-  min-height: 40px;
-  min-width: 44px;
-  padding: 6px 16px;
+  min-height: calc(var(--tap) - 6px);
+  min-width: var(--tap);
+  padding: 4px 12px;
   text-align: center;
   text-decoration: none;
   white-space: nowrap;
@@ -379,16 +425,16 @@ input[type='checkbox'] {
 
 .segments > :is([aria-current], [aria-pressed='true']) {
   background: var(--raised);
-  color: var(--hue);
+  color: var(--text);
 }
 
 progress {
   appearance: none;
   background: var(--raised);
   border: none;
-  border-radius: 3px;
+  border-radius: 2px;
   display: block;
-  height: 6px;
+  height: 4px;
   margin-top: 6px;
   overflow: hidden;
   width: 100%;
@@ -399,11 +445,11 @@ progress::-webkit-progress-bar {
 }
 
 progress::-webkit-progress-value {
-  background: var(--hue);
+  background: var(--accent);
 }
 
 progress::-moz-progress-bar {
-  background: var(--hue);
+  background: var(--accent);
 }
 
 /* ── Shell ────────────────────────────────────────────────────────────────── */
@@ -416,41 +462,42 @@ progress::-moz-progress-bar {
 
 .rail {
   background: var(--rail);
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   overflow-y: auto;
-  padding: 20px 12px;
+  padding: 16px 10px;
+}
+
+.brand {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding: 4px 10px 16px;
 }
 
 .nav-link {
   align-items: center;
   background: none;
-  border-radius: 12px;
+  border-radius: var(--radius-small);
   color: var(--muted);
   display: flex;
   flex: none;
-  font: 600 17px/1.2 var(--body);
-  gap: 12px;
+  font: 500 1rem/1.2 var(--body);
+  gap: 10px;
   justify-content: flex-start;
-  min-height: 52px;
-  padding: 8px 14px;
+  min-height: calc(var(--tap) + 2px);
+  padding: 6px 10px;
   text-decoration: none;
 }
 
-.nav-link svg {
-  color: var(--hue);
-  height: 24px;
-  width: 24px;
-}
-
 .nav-link[aria-current] {
-  background: var(--hue);
-  color: var(--ink);
+  background: var(--raised);
+  color: var(--text);
 }
 
 .nav-link[aria-current] svg {
-  color: inherit;
+  color: var(--accent);
 }
 
 @media (hover: hover) {
@@ -462,11 +509,6 @@ progress::-moz-progress-bar {
 
 .nav-out {
   margin-top: auto;
-}
-
-.nav-out svg,
-.nav-more svg {
-  color: inherit;
 }
 
 .nav-more {
@@ -494,13 +536,22 @@ progress::-moz-progress-bar {
     padding: 12px 8px;
   }
 
+  .brand {
+    display: none;
+  }
+
   .rail .nav-link {
     flex-direction: column;
-    font-size: 14px;
-    gap: 4px;
+    font-size: 0.8125rem;
+    gap: 5px;
     justify-content: center;
-    min-height: 66px;
+    min-height: 60px;
     padding: 8px 4px;
+  }
+
+  .rail .nav-link svg {
+    height: 22px;
+    width: 22px;
   }
 }
 
@@ -512,6 +563,8 @@ progress::-moz-progress-bar {
   }
 
   .rail {
+    border-right: none;
+    border-top: 1px solid var(--line);
     flex-direction: row;
     order: 1;
     overflow: visible;
@@ -544,19 +597,19 @@ progress::-moz-progress-bar {
   margin: 0 auto;
   max-width: 1680px;
   min-height: 100%;
-  padding: 28px 32px 32px;
+  padding: 20px 24px 24px;
 }
 
 .page-head {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 24px;
+  gap: 12px 24px;
 }
 
 .page-title p {
   color: var(--muted);
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .page-actions {
@@ -568,19 +621,40 @@ progress::-moz-progress-bar {
 
 .banner {
   background: color-mix(in oklab, var(--danger) 12%, var(--bg));
+  border: 1px solid color-mix(in oklab, var(--danger) 40%, var(--bg));
   border-radius: var(--radius-small);
-  padding: 12px 16px;
+  padding: 10px 14px;
 }
 
 .card {
   background: var(--card);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 20px;
+  padding: var(--pad);
 }
 
+/* A panel's title strip, ruled off from what is in it. */
 .card > h2,
-.card-head {
-  margin-bottom: 14px;
+.card > .card-head {
+  border-bottom: 1px solid var(--line);
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 12px;
+  min-height: calc(var(--tap) + 13px);
+  padding: 6px var(--pad);
+}
+
+.card > h2 {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+/* Rows bring their own padding, so the panel gives back most of its. */
+.card > :is(h2, .card-head):has(+ :is(.tasks, .rows, .links)) {
+  margin-bottom: 2px;
+}
+
+.card:has(> :is(.tasks, .rows, .links):last-child) {
+  padding-bottom: 4px;
 }
 
 .card h3 {
@@ -641,7 +715,7 @@ progress::-moz-progress-bar {
   }
 
   h1 {
-    font-size: 27px;
+    font-size: 1.375rem;
   }
 
   .page-title {
@@ -657,8 +731,8 @@ progress::-moz-progress-bar {
     padding: 6px 8px;
   }
 
-  .card {
-    padding: 16px;
+  :root .card {
+    --pad: 14px;
   }
 }
 
@@ -669,8 +743,8 @@ progress::-moz-progress-bar {
   border-top: 1px solid var(--line);
   display: flex;
   gap: 12px;
-  min-height: 56px;
-  padding: 8px 0;
+  min-height: calc(var(--tap) + 8px);
+  padding: 6px 0;
 }
 
 .rows > li:first-child {
@@ -709,8 +783,8 @@ progress::-moz-progress-bar {
   display: flex;
   gap: 12px;
   margin: 0 -10px;
-  min-height: 52px;
-  padding: 6px 10px;
+  min-height: calc(var(--tap) + 6px);
+  padding: 4px 10px;
   text-decoration: none;
 }
 
@@ -728,45 +802,46 @@ progress::-moz-progress-bar {
   align-items: flex-start;
   border-top: 1px solid var(--line);
   display: flex;
-  gap: 14px;
-  padding: 12px 0;
+  gap: 12px;
+  padding: 10px 0;
 }
 
 .task:first-child {
   border-top: none;
 }
 
-/* The biggest thing on the row, because it is what the row is for. */
+/* As tall as the buttons it shares a row with, so it is as easy to hit. */
 .check {
-  background: color-mix(in oklab, var(--hue) 12%, transparent);
-  border: 2px solid var(--hue);
-  border-radius: 50%;
-  color: var(--hue);
-  height: 46px;
+  background: var(--bg);
+  border: 1px solid color-mix(in oklab, var(--muted) 60%, var(--card));
+  border-radius: var(--radius-small);
+  color: var(--muted);
+  height: var(--tap);
   min-height: 0;
   padding: 0;
-  width: 46px;
-}
-
-.check svg {
-  height: 24px;
-  stroke-width: 2.5;
-  width: 24px;
+  width: var(--tap);
 }
 
 @media (hover: hover) {
   button.check:hover:not(:disabled) {
-    background: var(--hue);
+    background: var(--solid);
+    border-color: var(--solid);
     color: var(--ink);
   }
 }
 
 span.check {
   align-items: center;
+  background: none;
   border-color: transparent;
+  color: var(--ok);
   display: flex;
   flex: none;
   justify-content: center;
+}
+
+span.check:has(.lucide-skip-forward) {
+  color: var(--muted);
 }
 
 .task-main {
@@ -774,13 +849,12 @@ span.check {
   flex: 1;
   flex-direction: column;
   justify-content: center;
-  min-height: 46px;
+  min-height: var(--tap);
   min-width: 0;
 }
 
 .task-title {
-  font-size: 19px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -798,27 +872,23 @@ span.check {
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
-  font-size: 15px;
+  font-size: 0.875rem;
   gap: 2px 14px;
   margin-top: 2px;
 }
 
 .task-meta .time {
   color: var(--text);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-family: var(--mono);
 }
 
 .late-card {
-  background: color-mix(in oklab, var(--danger) 9%, var(--card));
+  border-color: color-mix(in oklab, var(--danger) 45%, var(--card));
 }
 
 .late-card .count {
+  background: color-mix(in oklab, var(--danger) 16%, var(--card));
   color: var(--danger);
-}
-
-.late-card .ghost {
-  background: color-mix(in oklab, var(--danger) 16%, var(--raised));
 }
 
 /* Where a row is short of room its buttons drop to icons, not to a second line
@@ -840,14 +910,17 @@ span.check {
 
 .streaks {
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
   width: 100%;
+}
+
+.streaks td {
+  font-family: var(--mono);
 }
 
 .streaks :is(th, td) {
   border-top: 1px solid var(--line);
   font-weight: 400;
-  padding: 10px 0;
+  padding: 7px 0;
   text-align: right;
 }
 
@@ -858,7 +931,7 @@ span.check {
 .streaks thead th {
   border: none;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.875rem;
   padding: 0 0 6px 12px;
 }
 
@@ -891,7 +964,7 @@ span.check {
 .split-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   /* Room for the focus ring, which the scroll box would clip. */
   margin: 0 -4px;
   padding: 4px 4px 32px;
@@ -908,9 +981,11 @@ span.check {
 
   .split-detail {
     background: var(--card);
+    border: 1px solid var(--line);
+    border-bottom: none;
     border-radius: var(--radius) var(--radius) 0 0;
     container: detail / inline-size;
-    padding: 26px 28px 40px;
+    padding: 20px 24px 40px;
   }
 
   .split-back {
@@ -934,13 +1009,14 @@ span.check {
 .item {
   align-items: center;
   background: none;
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
   color: var(--text);
   display: flex;
   font: inherit;
   gap: 12px;
-  min-height: 60px;
-  padding: 10px 12px;
+  min-height: calc(var(--tap) + 12px);
+  padding: 7px 12px;
   text-align: left;
   text-decoration: none;
   width: 100%;
@@ -953,15 +1029,22 @@ span.check {
 
 .item-title {
   display: block;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.item-title:has(.badge) {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
 }
 
 .item-sub {
   color: var(--muted);
   display: block;
-  font-size: 15px;
+  font-size: 0.875rem;
   line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -971,7 +1054,7 @@ span.check {
 .item-trail {
   color: var(--muted);
   flex: none;
-  font-size: 15px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -985,14 +1068,15 @@ span.check {
 /* Marked only where both halves are up; on its own, a list has no "current". */
 @container main (min-width: 820px) {
   .item[aria-current] {
-    background: color-mix(in oklab, var(--hue) 16%, var(--card));
-    box-shadow: inset 4px 0 0 var(--hue);
+    background: var(--raised);
+    box-shadow: inset 2px 0 0 var(--accent);
   }
 }
 
 @container main (max-width: 819.98px) {
   .item {
     background: var(--card);
+    border-color: var(--line);
   }
 }
 
@@ -1020,19 +1104,19 @@ span.check {
 
 .item-group h2 {
   color: var(--muted);
-  font: 600 16px/1.2 var(--body);
+  font: 600 0.875rem/1.2 var(--body);
 }
 
 .thumb {
   background: var(--raised);
   border-radius: var(--radius-small);
-  color: var(--hue);
+  color: var(--muted);
   display: grid;
   flex: none;
-  height: 52px;
+  height: calc(var(--tap) + 6px);
   overflow: hidden;
   place-items: center;
-  width: 52px;
+  width: calc(var(--tap) + 6px);
 }
 
 .thumb > * {
@@ -1044,7 +1128,7 @@ span.check {
 .detail {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
   /* A line of prose stays readable on a wide desktop. */
   max-width: 920px;
 }
@@ -1056,7 +1140,7 @@ span.check {
 }
 
 .detail-head h2 {
-  font-size: 28px;
+  font-size: 1.375rem;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
@@ -1083,17 +1167,17 @@ span.check {
 
 .block h3 {
   color: var(--text);
-  font-family: var(--display);
-  font-size: 19px;
-  font-weight: 650;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
 .callout {
-  background: color-mix(in oklab, var(--hue) 16%, var(--card));
+  background: color-mix(in oklab, var(--accent) 7%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--accent) 28%, var(--card));
   border-radius: var(--radius-small);
   display: grid;
   gap: 6px;
-  padding: 14px 16px;
+  padding: 12px 14px;
 }
 
 .own-note {
@@ -1112,7 +1196,7 @@ span.check {
 
 .facts dt {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.875rem;
 }
 
 .facts dd {
@@ -1153,7 +1237,7 @@ summary {
   font-weight: 600;
   gap: 8px;
   list-style: none;
-  min-height: 52px;
+  min-height: calc(var(--tap) + 6px);
 }
 
 summary::-webkit-details-marker {
@@ -1162,15 +1246,15 @@ summary::-webkit-details-marker {
 
 /* The chevron. Leading, so it lines up whatever the title's length. */
 summary::before {
-  border: solid var(--hue);
-  border-width: 0 2px 2px 0;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
   content: '';
   flex: none;
-  height: 8px;
+  height: 7px;
   margin: 0 8px 0 4px;
   transform: rotate(-45deg);
   transition: transform 0.15s;
-  width: 8px;
+  width: 7px;
 }
 
 details[open] > summary::before {
@@ -1215,8 +1299,8 @@ details[open] > summary::before {
 
 .method li::marker,
 .phases li::marker {
-  color: var(--hue);
-  font-weight: 700;
+  color: var(--muted);
+  font-family: var(--mono);
 }
 
 /* ── Plants ───────────────────────────────────────────────────────────────── */
@@ -1308,7 +1392,7 @@ details[open] > summary::before {
 }
 
 .dish h2 {
-  font-size: 32px;
+  font-size: 1.5rem;
   letter-spacing: -0.02em;
   margin: 0;
 }
@@ -1396,12 +1480,12 @@ details[open] > summary::before {
 }
 
 .star svg {
-  height: 30px;
-  width: 30px;
+  height: 24px;
+  width: 24px;
 }
 
 .star.on {
-  color: var(--hue);
+  color: var(--warn);
 }
 
 .star.on svg {
@@ -1426,7 +1510,7 @@ details[open] > summary::before {
 .pickable label.checkbox {
   flex: none;
   justify-content: center;
-  min-height: 60px;
+  min-height: calc(var(--tap) + 12px);
   width: 44px;
 }
 
@@ -1490,9 +1574,9 @@ details[open] > summary::before {
 }
 
 .part-track > span {
-  border-radius: 0 4px 4px 0;
+  border-radius: 1px;
   display: block;
-  height: 12px;
+  height: 8px;
   min-width: 2px;
 }
 
@@ -1508,9 +1592,10 @@ details[open] > summary::before {
    way to read a number. */
 .chart-tip {
   background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: var(--radius-small);
-  font-size: 15px;
-  padding: 10px 12px;
+  font-size: 0.875rem;
+  padding: 8px 12px;
 }
 
 .chart-tip p {
@@ -1525,7 +1610,8 @@ details[open] > summary::before {
 }
 
 .chart-tip b {
-  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  font-weight: 500;
   margin-left: auto;
   padding-left: 16px;
 }
@@ -1538,7 +1624,7 @@ details[open] > summary::before {
 }
 
 .recharts-wrapper {
-  font-size: 14px;
+  font-size: 0.8125rem;
 }
 
 .chart-legend {
@@ -1573,8 +1659,8 @@ details[open] > summary::before {
 
 .fin-table {
   border-collapse: collapse;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  font-size: 0.875rem;
   width: 100%;
 }
 
@@ -1592,7 +1678,8 @@ details[open] > summary::before {
 .fin-table th {
   background: var(--card);
   color: var(--muted);
-  font-weight: 600;
+  font-family: var(--body);
+  font-weight: 500;
   position: sticky;
   top: 0;
 }
@@ -1644,9 +1731,9 @@ details[open] > summary::before {
 .message.user {
   align-self: flex-end;
   background: var(--raised);
-  border-radius: var(--radius) var(--radius) 4px var(--radius);
+  border-radius: var(--radius);
   max-width: 80%;
-  padding: 10px 16px;
+  padding: 8px 14px;
 }
 
 .message p {
@@ -1692,19 +1779,18 @@ details[open] > summary::before {
 
 .markdown :is(h1, h2, h3, h4) {
   color: var(--text);
-  font-family: var(--display);
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 600;
   letter-spacing: 0;
   margin-top: 8px;
 }
 
 .markdown h1 {
-  font-size: 24px;
+  font-size: 1.25rem;
 }
 
 .markdown h2 {
-  font-size: 21px;
+  font-size: 1.125rem;
 }
 
 .markdown :is(ul, ol) {
@@ -1735,12 +1821,14 @@ details[open] > summary::before {
 code {
   background: var(--bg);
   border-radius: 4px;
+  font-family: var(--mono);
   font-size: 0.9em;
   padding: 2px 5px;
 }
 
 .markdown pre {
   background: var(--bg);
+  border: 1px solid var(--line);
   border-radius: var(--radius-small);
   margin: 0;
   overflow-x: auto;
@@ -1793,10 +1881,11 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgb(8 11 10 / 65%);
+  background: rgb(4 6 10 / 65%);
 }
 
 .sheet {
+  border-left: 1px solid var(--line);
   height: 100dvh;
   margin: 0 0 0 auto;
   max-height: none;
@@ -1825,12 +1914,13 @@ dialog::backdrop {
   display: flex;
   flex: none;
   gap: 16px;
+  border-bottom: 1px solid var(--line);
   justify-content: space-between;
-  padding: 20px 24px 12px;
+  padding: 12px 20px;
 }
 
 .sheet-head h2 {
-  font-size: 24px;
+  font-size: 1.125rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1848,7 +1938,7 @@ dialog::backdrop {
   flex-direction: column;
   gap: 18px;
   overflow-y: auto;
-  padding: 8px 24px 24px;
+  padding: 18px 20px 24px;
 }
 
 .sheet-body > * {
@@ -1878,7 +1968,7 @@ dialog::backdrop {
   flex: none;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
 }
 
 .sheet-foot .error {
@@ -1900,7 +1990,7 @@ fieldset.weekdays {
 
 .weekdays legend {
   color: var(--muted);
-  font-size: 16px;
+  font-size: 1rem;
   margin-bottom: 6px;
 }
 
@@ -1908,19 +1998,20 @@ fieldset.weekdays {
   background: var(--raised);
   border-radius: var(--radius-small);
   flex-direction: column;
-  font-size: 15px;
+  font-size: 0.875rem;
   gap: 6px;
   padding: 10px 0;
 }
 
 .confirm {
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   max-width: min(440px, calc(100vw - 32px));
   padding: 24px;
 }
 
 .confirm p {
-  font-size: 19px;
+  font-size: 1rem;
   overflow-wrap: anywhere;
 }
 
@@ -1948,7 +2039,7 @@ fieldset.weekdays {
 
 .link {
   background: none;
-  color: var(--hue);
+  color: var(--accent);
   padding: 0 4px;
   text-decoration: underline;
   text-underline-offset: 3px;

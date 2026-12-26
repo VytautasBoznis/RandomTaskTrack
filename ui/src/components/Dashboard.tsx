@@ -26,7 +26,7 @@ function LearningCard({ rows, today }: { rows: DashboardLearning[]; today: strin
   }
 
   return (
-    <section className="card" style={hueStyle(domainHue('learning'))}>
+    <section className="card">
       <h2>Learning</h2>
 
       <ul className="links">
