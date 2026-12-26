@@ -19,12 +19,13 @@ export interface CapturedPhoto {
   previewUrl: string;
 }
 
-export async function prepare(file: File): Promise<CapturedPhoto> {
+/** The photo the right way up, and no longer than `maxEdge` either way. */
+export async function draw(file: File, maxEdge: number): Promise<HTMLCanvasElement> {
   // from-image applies the EXIF rotation, without which every photo taken in
   // portrait arrives on its side.
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
 
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
 
@@ -40,6 +41,12 @@ export async function prepare(file: File): Promise<CapturedPhoto> {
 
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
+
+  return canvas;
+}
+
+export async function prepare(file: File): Promise<CapturedPhoto> {
+  const canvas = await draw(file, MAX_EDGE);
 
   // JPEG whatever came in: the alpha channel a PNG screenshot carries is not
   // worth the three-fold size on a photo of a plant.

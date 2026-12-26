@@ -263,6 +263,12 @@ button:disabled {
   color: var(--text);
 }
 
+.file-button.primary {
+  background: var(--solid);
+  border-color: transparent;
+  color: var(--ink);
+}
+
 /* It is a label underneath, and those stack. */
 .file-button {
   flex-direction: row;
@@ -292,7 +298,7 @@ button:disabled {
   }
 
   .ghost:hover:not(:disabled),
-  .file-button:hover {
+  .file-button:not(.primary):hover {
     background: color-mix(in oklab, var(--raised) 85%, var(--text));
   }
 
@@ -1430,6 +1436,104 @@ details[open] > summary::before {
   aspect-ratio: auto;
   max-height: 260px;
   width: auto;
+}
+
+/* Several plants could be the one on a label. */
+.choices {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.label-address {
+  justify-content: space-between;
+}
+
+.label-address > span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.labels {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+.labels > li {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.labels > [data-skipped='true'] img {
+  opacity: 0.35;
+}
+
+.labels img {
+  aspect-ratio: 2;
+  display: block;
+  width: 100%;
+}
+
+.labels .actions {
+  padding: 10px 14px;
+}
+
+/* 60 by 30 mm is three across on A4. The dashes are where to cut. */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  :root:has(.labels) {
+    color-scheme: light;
+  }
+
+  :root:has(.labels) body {
+    background: none;
+  }
+
+  :root:has(.labels) :is(.rail, .page-head, .label-address, .labels .actions, .labels [data-skipped='true']) {
+    display: none;
+  }
+
+  :root:has(.labels) :is(.shell, .main, .page) {
+    container-type: normal;
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4mm;
+  }
+
+  .labels > li {
+    background: none;
+    border: none;
+    border-radius: 0;
+    break-inside: avoid;
+    outline: 0.2mm dashed #999;
+  }
+
+  .labels img {
+    height: 30mm;
+    width: 60mm;
+  }
+}
+
+/* ── Settings ─────────────────────────────────────────────────────────────── */
+
+.settings {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
 }
 
 /* ── Recipes ──────────────────────────────────────────────────────────────── */

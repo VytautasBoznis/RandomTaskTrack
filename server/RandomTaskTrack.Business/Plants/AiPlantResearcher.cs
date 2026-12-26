@@ -329,6 +329,8 @@ public class AiPlantResearcher : IPlantResearcher
 
         builder.AppendLine($"I call it: {question.Name}");
 
+        AppendIfAny(builder, "Its Latin name", question.LatinName);
+
         if (!string.IsNullOrWhiteSpace(question.Location))
         {
             builder.AppendLine($"Where it lives: {question.Location}");

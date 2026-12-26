@@ -10,6 +10,7 @@ public class CreatePlantRequestValidator : AbstractValidator<CreatePlantRequest>
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Location).MaximumLength(200);
+        RuleFor(x => x.LatinName).MaximumLength(200);
 
         // Long enough for a paragraph about the leaves, short enough that the
         // lookup prompt stays a lookup prompt.

@@ -3,13 +3,17 @@ import { Plus, Sprout } from 'lucide-react';
 import { getPlants, jobResult } from '../api';
 import { dayLabel, lateBy, todayIso } from '../format';
 import { useApiError } from '../hooks';
+import { labelOfItem } from '../labels';
 import { href, navigate, redirect, useRoute } from '../routes';
 import Page from '../ui/Page';
 import Split, { Item } from '../ui/Split';
 import PlantCard from './PlantCard';
+import { needsCheckIn } from './PlantCheckIn';
 import PlantForm from './PlantForm';
+import PlantFromLabel from './PlantFromLabel';
 import { HealthBadge, healthOf } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
+import ScanButton from './ScanButton';
 import { PlantHealthStatuses, PlantKinds } from '../types';
 import type { AiJob, Plant } from '../types';
 
@@ -53,6 +57,7 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
     }
   }
 
+  const label = labelOfItem(item);
   const picked = plants?.find((plant) => plant.id === item);
   const shown = picked ?? plants?.[0];
   const today = todayIso();
@@ -62,12 +67,29 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
       error={error}
       loading={plants === null}
       actions={
-        <button type="button" onClick={() => setEditing('new')}>
-          <Plus /> Add plant
-        </button>
+        <>
+          <ScanButton fail={fail} />
+          <button type="button" onClick={() => setEditing('new')}>
+            <Plus /> Add plant
+          </button>
+        </>
       }
     >
-      {shown === undefined ? (
+      {label !== null ? (
+        <PlantFromLabel
+          key={item}
+          label={label}
+          plants={plants ?? []}
+          onFound={async (id) => {
+            // The tablet may have been on this screen since yesterday.
+            await reload();
+            redirect(href('plants', 'all', id));
+          }}
+          onSaved={saved}
+          onCancel={() => redirect(LIST)}
+          fail={fail}
+        />
+      ) : shown === undefined ? (
         <p className="empty">
           No plants yet. Photograph a plant or a seed packet, and it gets looked up: what it is, and what it needs.
         </p>
@@ -114,6 +136,7 @@ export default function Plants({ onUnauthorized }: { onUnauthorized: () => void 
           <PlantCard
             key={shown.id}
             plant={shown}
+            left={plants!.filter(needsCheckIn).length}
             onChanged={replace}
             onReload={reload}
             onDeleted={async () => {

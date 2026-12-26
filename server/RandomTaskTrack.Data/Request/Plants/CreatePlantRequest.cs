@@ -13,6 +13,9 @@ public class CreatePlantRequest : AuthenticatedRequest
 
     public string? Location { get; set; }
 
+    /// <summary>When it is known already, as from a pot label. The lookup keeps it.</summary>
+    public string? LatinName { get; set; }
+
     /// <summary>
     /// Free text the lookup identifies the plant from — species if they know
     /// it, what it looks like if they do not. Optional once there is a photo:

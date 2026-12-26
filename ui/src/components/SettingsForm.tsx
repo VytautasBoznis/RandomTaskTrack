@@ -1,0 +1,73 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
+import { getSettings, updateSettings } from '../api';
+import { useApiError, useBusy } from '../hooks';
+import Page from '../ui/Page';
+
+/** Shared by everyone who uses the app, and saved on the server. */
+export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () => void }) {
+  const { error, setError, fail } = useApiError(onUnauthorized);
+  const { busy, run } = useBusy(fail, () => setError(null));
+  const [address, setAddress] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    getSettings()
+      .then((settings) => setAddress(settings.labelAddress ?? ''))
+      .catch(fail);
+  }, [fail]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setSaved(false);
+
+    run('save', async () => {
+      const settings = await updateSettings({ labelAddress: address ?? '' });
+
+      setAddress(settings.labelAddress ?? '');
+      setSaved(true);
+    });
+  };
+
+  return (
+    <Page error={error} loading={address === null}>
+      <form className="card settings" onSubmit={submit}>
+        <h2>Plant labels</h2>
+
+        <label>
+          Address in the codes
+          <input
+            value={address ?? ''}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              setSaved(false);
+            }}
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={200}
+            pattern="\s*https?://[^\s\/?#@]+\/?\s*"
+            title="An address like http://tasks.lan, with nothing after the name or port."
+            placeholder={window.location.origin}
+          />
+          <small>
+            Where the tablet's own camera app goes when it reads a label. Leave it empty to use the address in the
+            browser, {window.location.origin}. Scanning from inside the app works whatever this says, so labels that are
+            already printed stay good.
+          </small>
+        </label>
+
+        <div className="actions">
+          <button type="submit" disabled={busy !== null}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          {saved && (
+            <span className="checked-in">
+              <Check /> Saved
+            </span>
+          )}
+        </div>
+      </form>
+    </Page>
+  );
+}

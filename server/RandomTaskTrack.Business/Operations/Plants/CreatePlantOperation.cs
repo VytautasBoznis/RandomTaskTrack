@@ -44,6 +44,7 @@ public class CreatePlantOperation : BaseOperation<CreatePlantRequest, CreatePlan
             Kind = request.Kind,
             Name = request.Name.Trim(),
             Location = request.Location,
+            LatinName = request.LatinName,
             AcquiredOn = request.AcquiredOn,
             CheckinsFrom = request.Kind == PlantKind.Plant ? _clock.Today : null,
             Notes = request.Notes ?? "",

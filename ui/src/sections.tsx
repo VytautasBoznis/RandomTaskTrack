@@ -5,6 +5,7 @@ import {
   GraduationCap,
   MessageCircle,
   NotebookText,
+  Settings,
   Sprout,
   Wallet,
   type LucideIcon,
@@ -19,11 +20,13 @@ import FinanceOverviewPane from './components/FinanceOverviewPane';
 import LearningPaths from './components/LearningPaths';
 import Notes from './components/Notes';
 import PlantCheckIns from './components/PlantCheckIns';
+import PlantLabels from './components/PlantLabels';
 import Plants from './components/Plants';
 import RecipeHistory from './components/RecipeHistory';
 import RecipeSearch from './components/RecipeSearch';
 import RecipeWeekly from './components/RecipeWeekly';
 import Recurrences from './components/Recurrences';
+import SettingsForm from './components/SettingsForm';
 
 export interface ViewProps {
   onUnauthorized: () => void;
@@ -74,6 +77,7 @@ export const SECTIONS: Section[] = [
     views: [
       { id: 'all', label: 'All', component: Plants },
       { id: 'checkin', label: 'Check-in', component: PlantCheckIns },
+      { id: 'labels', label: 'Labels', component: PlantLabels },
     ],
   },
   {
@@ -106,5 +110,11 @@ export const SECTIONS: Section[] = [
     label: 'Chat',
     icon: MessageCircle,
     views: [{ id: 'all', label: 'All', component: Chat }],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: Settings,
+    views: [{ id: 'all', label: 'All', component: SettingsForm }],
   },
 ];

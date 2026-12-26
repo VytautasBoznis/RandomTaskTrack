@@ -1,7 +1,9 @@
 import { AiJobStatuses } from './types';
+import type { PotLabel } from './labels';
 import type {
   AccountDraft,
   AiJob,
+  AppSettings,
   CatalogStatus,
   ChatReply,
   CompletionLogItem,
@@ -330,11 +332,31 @@ export const updateNote = (id: string, draft: NoteDraft) =>
 export const deleteNote = (id: string) =>
   request<{ success: boolean }>(`/notes/${id}`, { method: 'DELETE' });
 
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+export const getSettings = async () => (await request<{ settings: AppSettings }>('/settings')).settings;
+
+/** An empty address goes back to using the browser's. */
+export const updateSettings = async (settings: AppSettings) =>
+  (
+    await request<{ settings: AppSettings }>('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    })
+  ).settings;
+
 // ── Plants ───────────────────────────────────────────────────────────────────
 // One read for the whole tab: each plant arrives with its care schedule and the
 // tasks that schedule has on the board.
 
 export const getPlants = async () => (await request<{ plants: Plant[] }>('/plants')).plants;
+
+/** The plants a label could be for. With a known id that is always one. */
+export const findPlants = async ({ id, latinName }: PotLabel) => {
+  const query = new URLSearchParams({ ...(id !== null && { id }), latinName });
+
+  return (await request<{ plantIds: string[] }>(`/plants/find?${query}`)).plantIds;
+};
 
 /**
  * The plant is saved, and `job` is the lookup, just started. When that fails the

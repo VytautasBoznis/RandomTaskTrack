@@ -429,12 +429,20 @@ export interface PlantDraft {
   kind: PlantKind;
   name: string;
   location: string | null;
+  /** Known already when it comes off a pot label. The lookup keeps it. */
+  latinName: string | null;
   description: string | null;
   /** Raw base64, no data: prefix. Downscaled in the browser first. */
   imageBase64: string | null;
   mediaType: string | null;
   acquiredOn: string | null;
   notes: string | null;
+}
+
+/** The household's, not one user's. */
+export interface AppSettings {
+  /** What a pot label's link starts with. Null is the browser's own address. */
+  labelAddress: string | null;
 }
 
 /** Every field optional; the server reads null as "leave alone". */

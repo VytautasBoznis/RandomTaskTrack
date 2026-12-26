@@ -66,6 +66,10 @@ public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, Resear
             {
                 Name = plant.Name,
                 Location = plant.Location,
+
+                // Before the first lookup it can only have been typed, or have
+                // come off a pot label.
+                LatinName = plant.ResearchedAt is null ? plant.LatinName : null,
                 Description = plant.Description,
                 Kind = plant.Kind,
                 Image = photo is null ? null : PlantMapper.ToAiImage(photo)

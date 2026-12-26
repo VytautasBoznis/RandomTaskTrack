@@ -4,9 +4,10 @@ import { getPlants } from '../api';
 import { useApiError, useBusy } from '../hooks';
 import { href } from '../routes';
 import Page from '../ui/Page';
-import PlantCheckIn, { checkedInToday, dueNow } from './PlantCheckIn';
+import PlantCheckIn, { needsCheckIn } from './PlantCheckIn';
 import { HealthBadge, healthOf } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
+import ScanButton from './ScanButton';
 import { PlantHealthStatuses } from '../types';
 import type { Plant } from '../types';
 
@@ -32,17 +33,15 @@ export default function PlantCheckIns({ onUnauthorized }: { onUnauthorized: () =
     setPlants((current) => (current ?? []).map((plant) => (plant.id === saved.id ? saved : plant)));
 
   const tracked = (plants ?? []).filter((plant) => plant.checkinsFrom !== null).sort(byPlace);
-
-  // Care that came due after confirming brings the plant back.
-  const isDone = (plant: Plant) => checkedInToday(plant) && dueNow(plant).length === 0;
-  const left = tracked.filter((plant) => !isDone(plant));
-  const done = tracked.filter(isDone);
+  const left = tracked.filter(needsCheckIn);
+  const done = tracked.filter((plant) => !needsCheckIn(plant));
 
   return (
     <Page
       sub={tracked.length > 0 && (left.length === 0 ? 'All checked in today' : `${left.length} of ${tracked.length} left today`)}
       error={error}
       loading={plants === null}
+      actions={<ScanButton primary fail={fail} />}
     >
       {tracked.length === 0 && (
         <p className="empty">No plant has daily check-ins on. Switch them on with Edit on the plant.</p>

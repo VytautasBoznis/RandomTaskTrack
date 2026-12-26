@@ -36,6 +36,15 @@ public class PlantsController : BaseController
         return Ok(await _operationFactory.Get<GetPlantsOperation>().Run(request));
     }
 
+    /// <summary>The plant a pot label is for: one, several to choose from, or none.</summary>
+    [HttpGet("find")]
+    public async Task<IActionResult> Find([FromQuery] FindPlantsRequest request)
+    {
+        request.SessionUserData = GetSessionModelFromJwt();
+
+        return Ok(await _operationFactory.Get<FindPlantsOperation>().Run(request));
+    }
+
     /// <summary>Adds a plant and starts looking it up. Saved either way — see the response.</summary>
     [HttpPost]
     public async Task<IActionResult> Create(CreatePlantRequest request)

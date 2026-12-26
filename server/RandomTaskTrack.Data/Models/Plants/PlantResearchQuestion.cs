@@ -12,6 +12,9 @@ public class PlantResearchQuestion
 {
     public string Name { get; set; } = "";
     public string? Location { get; set; }
+
+    /// <summary>Only one its owner gave. An earlier guess would steer the next.</summary>
+    public string? LatinName { get; set; }
     public string Description { get; set; } = "";
 
     /// <summary>A seed packet gets asked a different question than a pot plant.</summary>

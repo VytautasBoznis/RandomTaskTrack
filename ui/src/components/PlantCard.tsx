@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Pencil, Search, Stethoscope, Trash2 } from 'lucide-react';
+import { Camera, ListChecks, Pencil, QrCode, Search, Stethoscope, Trash2 } from 'lucide-react';
 import {
   addPlantPhoto,
   completeTask,
@@ -15,12 +15,14 @@ import {
 import { shortDate, todayIso } from '../format';
 import { useBusy, useRunningJob } from '../hooks';
 import { prepare } from '../photo';
+import { href } from '../routes';
 import { careTitleOf } from '../tasks';
 import { confirmFirst } from '../ui/confirm';
 import { FormSheet } from '../ui/Sheet';
-import PlantCheckIn, { CheckInHistory, dueNow } from './PlantCheckIn';
+import PlantCheckIn, { CheckInHistory, dueNow, needsCheckIn } from './PlantCheckIn';
 import PlantHealth, { HealthBadge, healthOf, type HealthEntry } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
+import ScanButton from './ScanButton';
 import TaskRow from './TaskRow';
 import { PlantKinds } from '../types';
 import type { Plant, PlantProfile, TaskItemStatus, TaskListItem } from '../types';
@@ -38,6 +40,7 @@ const CARE_FIELDS: { label: string; key: keyof PlantProfile }[] = [
 
 export default function PlantCard({
   plant,
+  left,
   onChanged,
   onReload,
   onDeleted,
@@ -45,6 +48,8 @@ export default function PlantCard({
   fail,
 }: {
   plant: Plant;
+  /** How many plants still want checking in today. */
+  left: number;
   /** The write returned the whole plant, so the card can swap itself out. */
   onChanged: (plant: Plant) => void;
   /** For writes whose blast radius is wider than this card. */
@@ -237,6 +242,9 @@ export default function PlantCard({
           <button type="button" className="ghost" onClick={onEdit}>
             <Pencil /> Edit
           </button>
+          <a className="button ghost" href={href('plants', 'labels', plant.id)}>
+            <QrCode /> Label
+          </a>
           <button type="button" className="danger" disabled={busy !== null} onClick={remove}>
             <Trash2 /> Delete
           </button>
@@ -258,6 +266,22 @@ export default function PlantCard({
         <section className="block">
           <h3>Today's check-in</h3>
           <PlantCheckIn plant={plant} busy={busy} run={run} onChanged={onChanged} onReload={onReload} />
+
+          {/* The round goes on from here, without going back to a list. */}
+          {!needsCheckIn(plant) &&
+            (left > 0 ? (
+              <div className="actions">
+                <ScanButton primary fail={fail}>
+                  Scan next
+                </ScanButton>
+                <a className="button ghost" href={href('plants', 'checkin')}>
+                  <ListChecks /> Show the {left} left
+                </a>
+              </div>
+            ) : (
+              <p className="muted">That was the last one for today.</p>
+            ))}
+
           <CheckInHistory plant={plant} />
         </section>
       )}

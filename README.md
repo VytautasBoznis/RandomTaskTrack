@@ -91,6 +91,7 @@ Jenkinsfile   build → push → deploy
 | GET | `/api/recipes/catalog` | bulk catalog status — loaded, running, progress |
 | POST | `/api/recipes/catalog/import` | starts the bulk load in the background |
 | GET | `/api/plants` | every plant, its photos, care schedule and pending tasks — one call |
+| GET | `/api/plants/find?id=&latinName=` | the plant a pot label is for: one, several to choose from, or none |
 | POST | `/api/plants` | add a plant or a seed packet, and start looking it up (*job*) from a photo and/or a description |
 | PUT | `/api/plants/{id}` · DELETE `/api/plants/{id}` | delete takes the photos, schedules and pending tasks with it |
 | POST | `/api/plants/{id}/research` | *job* — ask again, with a better description and the newest photo |
@@ -124,6 +125,7 @@ Jenkinsfile   build → push → deploy
 | POST | `/api/learning/credentials/{id}/renewal` | *job* — look up whether it expires, and how it renews |
 | POST | `/api/learning/credentials/{id}/reminder` | a dated renewal on the board; rejected for a permanent one |
 | GET/POST/PUT/DELETE | `/api/notes` | markdown notes, newest edit first |
+| GET/PUT | `/api/settings` | the household's settings; so far the address on pot labels |
 | POST | `/api/chat/messages` | *job* — one agent turn; 409 while the previous one is still running |
 | GET | `/api/chat/conversations`, `/api/chat/conversations/{id}` | |
 | GET | `/api/jobs/{id}` | whether the AI has answered: running, done with the result, or failed with the reason |
@@ -269,6 +271,22 @@ were switched on, null for off, and is where missed days start counting. Care
 that is due has to be done, skipped or moved before the day can be confirmed.
 Moving exists because a skip waits out the whole interval, which is wrong for
 soil that is merely still damp.
+
+**A pot label is a link, and the id in it is what counts.** It reads
+`<address>/plant/<latin-name>?p=<plant id>&n=<common name>`. nginx answers that
+path with the app, and `adoptLabelLink` turns it into a hash route before
+anything renders, so it is still there after signing in. A known id opens that
+pot whatever the name says. Without one, `FindPlantsOperation` goes by species.
+It asks GBIF, because names change: *Sansevieria trifasciata* is now *Dracaena
+trifasciata*, and both get the same key. It compares the text as well, for when
+GBIF is down, and for names it does not know, such as *Fragaria × ananassa*.
+
+The scanner in the app reads a photo, because browsers keep the live camera for
+HTTPS. It ignores the address in the code, so printed labels survive a move. The
+tablet's own camera app does follow the address, which is what Settings is for.
+Two libraries do this: `qr` draws the codes and `zxing-wasm` reads them. `qr`
+can read too, but in a test it missed most close-up codes tilted by 30 degrees,
+and zxing missed none.
 
 **Plant health is a log, not a ticket.** One table, `plant_health_checks`, one
 row per entry: a comment, photos, a verdict, a diagnosis, in any combination.

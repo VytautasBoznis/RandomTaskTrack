@@ -12,7 +12,11 @@ const HISTORY_DAYS = 30;
 
 export const dueNow = (plant: Plant) => plant.tasks.filter((task) => task.dueOn <= todayIso());
 
-export const checkedInToday = (plant: Plant) => plant.checkIns.some((checkIn) => checkIn.checkedOn === todayIso());
+const checkedInToday = (plant: Plant) => plant.checkIns.some((checkIn) => checkIn.checkedOn === todayIso());
+
+/** Care that came due after confirming brings the plant back. */
+export const needsCheckIn = (plant: Plant) =>
+  plant.checkinsFrom !== null && !(checkedInToday(plant) && dueNow(plant).length === 0);
 
 /**
  * Today for one plant: what is due, and the button that says somebody looked.

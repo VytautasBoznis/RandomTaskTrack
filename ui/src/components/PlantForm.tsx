@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPlant, updatePlant } from '../api';
 import { prepare, type CapturedPhoto } from '../photo';
+import type { PotLabel } from '../labels';
 import { FormSheet } from '../ui/Sheet';
 import { PlantKinds } from '../types';
 import type { AiJob, Plant, PlantKind } from '../types';
@@ -18,20 +19,23 @@ const KINDS: { id: PlantKind; label: string }[] = [
  */
 export default function PlantForm({
   plant,
+  label,
   onSaved,
   onCancel,
 }: {
   plant: Plant | null;
+  /** The pot label a new plant is added from. */
+  label?: PotLabel;
   /** `lookup` is what a new plant sets going. */
   onSaved: (saved: Plant, lookup: AiJob | null) => void;
   onCancel: () => void;
 }) {
   const [kind, setKind] = useState<PlantKind>(plant?.kind ?? PlantKinds.Plant);
-  const [name, setName] = useState(plant?.name ?? '');
+  const [name, setName] = useState(plant?.name ?? label?.name ?? '');
   const [location, setLocation] = useState(plant?.location ?? '');
   const [description, setDescription] = useState('');
   const [species, setSpecies] = useState(plant?.species ?? '');
-  const [latinName, setLatinName] = useState(plant?.latinName ?? '');
+  const [latinName, setLatinName] = useState(plant?.latinName ?? label?.latinName ?? '');
   const [acquiredOn, setAcquiredOn] = useState(plant?.acquiredOn ?? '');
   const [notes, setNotes] = useState(plant?.notes ?? '');
   // A packet that has come up starts with them on.
@@ -78,6 +82,7 @@ export default function PlantForm({
       kind,
       name: name.trim(),
       location: location.trim() === '' ? null : location.trim(),
+      latinName: latinName.trim() === '' ? null : latinName.trim(),
       description: description.trim() === '' ? null : description.trim(),
       imageBase64: photo?.base64 ?? null,
       mediaType: photo?.mediaType ?? null,
@@ -148,6 +153,14 @@ export default function PlantForm({
         </div>
       ) : (
         <>
+          {/* Only a label knows it up front. Otherwise the lookup finds out. */}
+          {label && (
+            <label>
+              Latin name
+              <input value={latinName} onChange={(e) => setLatinName(e.target.value)} maxLength={200} />
+            </label>
+          )}
+
           <label>
             Photo
             {/* capture opens the camera straight away on the tablet rather than

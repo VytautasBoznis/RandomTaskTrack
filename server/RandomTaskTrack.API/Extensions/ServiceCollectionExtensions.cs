@@ -13,6 +13,7 @@ using RandomTaskTrack.Business.Operations.Notes;
 using RandomTaskTrack.Business.Operations.Plants;
 using RandomTaskTrack.Business.Operations.Recipes;
 using RandomTaskTrack.Business.Operations.Recurrences;
+using RandomTaskTrack.Business.Operations.Settings;
 using RandomTaskTrack.Business.Operations.Tasks;
 using RandomTaskTrack.Business.Finance.Sources;
 using RandomTaskTrack.Business.Learning;
@@ -29,6 +30,7 @@ using RandomTaskTrack.Business.Repositories.Notes;
 using RandomTaskTrack.Business.Repositories.Plants;
 using RandomTaskTrack.Business.Repositories.Recipes;
 using RandomTaskTrack.Business.Repositories.Recurrences;
+using RandomTaskTrack.Business.Repositories.Settings;
 using RandomTaskTrack.Business.Repositories.Tasks;
 using RandomTaskTrack.Business.Services;
 using RandomTaskTrack.Data.Models.ConfigurationOptions;
@@ -42,6 +44,7 @@ using RandomTaskTrack.Data.Request.Notes;
 using RandomTaskTrack.Data.Request.Plants;
 using RandomTaskTrack.Data.Request.Recipes;
 using RandomTaskTrack.Data.Request.Recurrences;
+using RandomTaskTrack.Data.Request.Settings;
 using RandomTaskTrack.Data.Request.Tasks;
 using RandomTaskTrack.Data.Validator.Auth;
 using RandomTaskTrack.Data.Validator.Chat;
@@ -52,6 +55,7 @@ using RandomTaskTrack.Data.Validator.Notes;
 using RandomTaskTrack.Data.Validator.Plants;
 using RandomTaskTrack.Data.Validator.Recipes;
 using RandomTaskTrack.Data.Validator.Recurrences;
+using RandomTaskTrack.Data.Validator.Settings;
 using RandomTaskTrack.Data.Validator.Tasks;
 using RandomTaskTrack.Interfaces.Ai;
 using RandomTaskTrack.Interfaces.Base;
@@ -69,6 +73,7 @@ using RandomTaskTrack.Interfaces.Repositories.Notes;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
 using RandomTaskTrack.Interfaces.Repositories.Recipes;
 using RandomTaskTrack.Interfaces.Repositories.Recurrences;
+using RandomTaskTrack.Interfaces.Repositories.Settings;
 using RandomTaskTrack.Interfaces.Repositories.Tasks;
 using RandomTaskTrack.Interfaces.Services;
 
@@ -112,6 +117,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPlantsRepository, PlantsRepository>();
         services.AddSingleton<IAiJobsRepository, AiJobsRepository>();
         services.AddScoped<ILearningRepository, LearningRepository>();
+        services.AddScoped<ISettingsRepository, SettingsRepository>();
 
         return services;
     }
@@ -127,6 +133,10 @@ public static class ServiceCollectionExtensions
         // so an unconfigured app fails the lookup with a clear message and adds
         // the plant anyway.
         services.AddScoped<IPlantResearcher, AiPlantResearcher>();
+
+        // Somebody is standing at a pot waiting for this one.
+        services.AddHttpClient(nameof(GbifSpecies), client => client.Timeout = TimeSpan.FromSeconds(5));
+        services.AddSingleton<GbifSpecies>();
 
         // Same bargain: no key means the draft fails with a clear message and
         // the goal, the steps and the credentials all still work.
@@ -358,6 +368,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<CreateTreatmentPlanRequest>, CreateTreatmentPlanRequestValidator>();
         services.AddSingleton<IValidator<DeletePlantHealthCheckRequest>, DeletePlantHealthCheckRequestValidator>();
         services.AddSingleton<IValidator<CheckInPlantRequest>, CheckInPlantRequestValidator>();
+        services.AddSingleton<IValidator<FindPlantsRequest>, FindPlantsRequestValidator>();
+
+        // Settings
+        services.AddSingleton<IValidator<GetSettingsRequest>, GetSettingsRequestValidator>();
+        services.AddSingleton<IValidator<UpdateSettingsRequest>, UpdateSettingsRequestValidator>();
 
         // Learning
         services.AddSingleton<IValidator<GetLearningRequest>, GetLearningRequestValidator>();
@@ -483,6 +498,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CreateTreatmentPlanOperation>();
         services.AddScoped<DeletePlantHealthCheckOperation>();
         services.AddScoped<CheckInPlantOperation>();
+        services.AddScoped<FindPlantsOperation>();
+
+        // Settings
+        services.AddScoped<GetSettingsOperation>();
+        services.AddScoped<UpdateSettingsOperation>();
 
         // Learning
         services.AddScoped<GetLearningOperation>();
