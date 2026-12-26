@@ -17,5 +17,7 @@ public class DashboardDto
     /// </summary>
     public List<DashboardLearningDto> Learning { get; set; } = new();
 
+    public DashboardCheckInsDto CheckIns { get; set; } = new();
+
     public List<DomainStreakDto> Streaks { get; set; } = new();
 }

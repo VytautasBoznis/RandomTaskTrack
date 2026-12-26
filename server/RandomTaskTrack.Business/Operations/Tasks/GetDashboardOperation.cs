@@ -9,6 +9,7 @@ using RandomTaskTrack.Data.Request.Tasks;
 using RandomTaskTrack.Data.Response.Tasks;
 using RandomTaskTrack.Interfaces.Base;
 using RandomTaskTrack.Interfaces.Repositories.Learning;
+using RandomTaskTrack.Interfaces.Repositories.Plants;
 using RandomTaskTrack.Interfaces.Repositories.Tasks;
 using RandomTaskTrack.Interfaces.Services;
 
@@ -18,6 +19,7 @@ public class GetDashboardOperation : BaseOperation<GetDashboardRequest, GetDashb
 {
     private readonly ITasksRepository _tasksRepository;
     private readonly ILearningRepository _learningRepository;
+    private readonly IPlantsRepository _plantsRepository;
     private readonly IClock _clock;
 
     public GetDashboardOperation(
@@ -27,10 +29,12 @@ public class GetDashboardOperation : BaseOperation<GetDashboardRequest, GetDashb
         OperationFactory operationFactory,
         ITasksRepository tasksRepository,
         ILearningRepository learningRepository,
+        IPlantsRepository plantsRepository,
         IClock clock) : base(logger, unitOfWorkFactory, operationFactory, validator)
     {
         _tasksRepository = tasksRepository;
         _learningRepository = learningRepository;
+        _plantsRepository = plantsRepository;
         _clock = clock;
     }
 
@@ -56,6 +60,8 @@ public class GetDashboardOperation : BaseOperation<GetDashboardRequest, GetDashb
             CompletedToday = await _tasksRepository.GetCompletedOnAsync(today, unitOfWork),
 
             Learning = await BuildLearningAsync([.. overdue, .. dueToday, .. upcoming], unitOfWork),
+
+            CheckIns = await _plantsRepository.CountCheckInsAsync(today, unitOfWork),
 
             Streaks = await _tasksRepository.GetDomainStreaksAsync(today, unitOfWork)
         };

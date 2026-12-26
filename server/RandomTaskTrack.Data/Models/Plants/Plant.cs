@@ -17,6 +17,10 @@ public class Plant
     public string? LatinName { get; set; }
     public DateOnly? AcquiredOn { get; set; }
 
+    /// <summary>The day daily check-ins were switched on, which is where missed
+    /// days start counting. Null while they are off.</summary>
+    public DateOnly? CheckinsFrom { get; set; }
+
     /// <summary>The user's own notes. A lookup never touches these.</summary>
     public string Notes { get; set; } = "";
 

@@ -45,7 +45,9 @@ internal static class PlantMapper
         List<TaskListItemDto> tasks,
         List<RecurrenceListItemDto> recurrences,
         List<PlantPhotoDto> photos,
-        List<PlantHealthCheck> healthChecks) => new()
+        List<PlantHealthCheck> healthChecks,
+        List<PlantCheckIn> checkIns,
+        List<TaskListItemDto> careLog) => new()
     {
         Id = plant.Id,
         Kind = plant.Kind,
@@ -54,6 +56,7 @@ internal static class PlantMapper
         Species = plant.Species,
         LatinName = plant.LatinName,
         AcquiredOn = plant.AcquiredOn,
+        CheckinsFrom = plant.CheckinsFrom,
         Notes = plant.Notes,
         Description = plant.Description,
 
@@ -68,6 +71,8 @@ internal static class PlantMapper
         Recurrences = recurrences,
         Photos = photos,
         HealthChecks = healthChecks.Select(ToDto).ToList(),
+        CheckIns = checkIns,
+        CareLog = careLog,
         CreatedAt = plant.CreatedAt,
         UpdatedAt = plant.UpdatedAt
     };

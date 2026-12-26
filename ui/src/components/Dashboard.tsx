@@ -9,7 +9,14 @@ import { confirmFirst } from '../ui/confirm';
 import Page from '../ui/Page';
 import TaskForm from './TaskForm';
 import TaskRow from './TaskRow';
-import type { DashboardLearning, Dashboard as DashboardData, DomainStreak, TaskItemStatus, TaskListItem } from '../types';
+import type {
+  DashboardCheckIns,
+  DashboardLearning,
+  Dashboard as DashboardData,
+  DomainStreak,
+  TaskItemStatus,
+  TaskListItem,
+} from '../types';
 
 /** A bucket longer than this folds, so a bad week cannot push today off the wall. */
 const COLLAPSED_COUNT = 6;
@@ -43,6 +50,29 @@ function LearningCard({ rows, today }: { rows: DashboardLearning[]; today: strin
             </a>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** One line for all the plants. The check-in itself is on their own tab. */
+function CheckInsCard({ total, left }: DashboardCheckIns) {
+  if (total === 0) {
+    return null;
+  }
+
+  return (
+    <section className="card">
+      <h2>Plants</h2>
+
+      <ul className="links">
+        <li>
+          <a href={href('plants', 'checkin')}>
+            <span className="grow">Daily check-in</span>
+            <span className="muted">{left === 0 ? 'All done' : `${left} of ${total} left`}</span>
+            <ChevronRight />
+          </a>
+        </li>
       </ul>
     </section>
   );
@@ -210,6 +240,7 @@ export default function Dashboard({ onUnauthorized }: { onUnauthorized: () => vo
             <Bucket title="Today" tasks={data.dueToday} empty="Nothing left for today.">
               {rows}
             </Bucket>
+            <CheckInsCard {...data.checkIns} />
             <Bucket title="Finished today" tasks={data.completedToday}>
               {rows}
             </Bucket>

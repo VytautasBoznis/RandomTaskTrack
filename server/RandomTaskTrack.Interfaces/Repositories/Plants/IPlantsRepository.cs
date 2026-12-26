@@ -63,6 +63,20 @@ public interface IPlantsRepository
 
     Task<bool> DeleteHealthCheckAsync(Guid checkId, IUnitOfWork unitOfWork);
 
+    // ── Daily check-ins ──────────────────────────────────────────────────────
+
+    /// <summary>The last month's, newest first.</summary>
+    Task<List<PlantCheckIn>> GetCheckInsAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork);
+
+    /// <summary>A second one for the same day is dropped, so a double press is harmless.</summary>
+    Task AddCheckInAsync(PlantCheckIn checkIn, IUnitOfWork unitOfWork);
+
+    /// <summary>How many plants want a check-in, and how many are still waiting for today's.</summary>
+    Task<DashboardCheckInsDto> CountCheckInsAsync(DateOnly today, IUnitOfWork unitOfWork);
+
+    /// <summary>The last month's finished care for the given plants, newest first.</summary>
+    Task<List<TaskListItemDto>> GetCareLogAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork);
+
     // ── The task-engine side, joined on data->>'plantId' ─────────────────────
 
     /// <summary>Pending tasks for the given plants, soonest first.</summary>

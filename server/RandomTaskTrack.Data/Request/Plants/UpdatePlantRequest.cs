@@ -22,4 +22,8 @@ public class UpdatePlantRequest : AuthenticatedRequest
     public string? LatinName { get; set; }
     public DateOnly? AcquiredOn { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary>Switches daily check-ins on or off. Means nothing for a seed
+    /// packet, which never has them.</summary>
+    public bool? CheckIns { get; set; }
 }

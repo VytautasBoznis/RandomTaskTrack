@@ -46,11 +46,15 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
         List<RecurrenceListItemDto> recurrences = await _plantsRepository.GetCareRecurrencesAsync(ids, unitOfWork);
         List<PlantPhotoDto> photos = await _plantsRepository.GetPhotosAsync(ids, unitOfWork);
         List<PlantHealthCheck> healthChecks = await _plantsRepository.GetHealthChecksAsync(ids, unitOfWork);
+        List<PlantCheckIn> checkIns = await _plantsRepository.GetCheckInsAsync(ids, unitOfWork);
+        List<TaskListItemDto> careLog = await _plantsRepository.GetCareLogAsync(ids, unitOfWork);
 
         var tasksByPlant = Group(tasks, task => PlantMapper.PlantIdOf(task.Data));
         var recurrencesByPlant = Group(recurrences, recurrence => PlantMapper.PlantIdOf(recurrence.Data));
         var photosByPlant = Group(photos, photo => photo.PlantId);
         var healthChecksByPlant = Group(healthChecks, check => check.PlantId);
+        var checkInsByPlant = Group(checkIns, checkIn => checkIn.PlantId);
+        var careLogByPlant = Group(careLog, task => PlantMapper.PlantIdOf(task.Data));
 
         return new GetPlantsResponse
         {
@@ -60,7 +64,9 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
                     tasksByPlant.GetValueOrDefault(plant.Id) ?? new List<TaskListItemDto>(),
                     recurrencesByPlant.GetValueOrDefault(plant.Id) ?? new List<RecurrenceListItemDto>(),
                     photosByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantPhotoDto>(),
-                    healthChecksByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantHealthCheck>()))
+                    healthChecksByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantHealthCheck>(),
+                    checkInsByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantCheckIn>(),
+                    careLogByPlant.GetValueOrDefault(plant.Id) ?? new List<TaskListItemDto>()))
                 .ToList()
         };
     }

@@ -34,6 +34,8 @@ export default function PlantForm({
   const [latinName, setLatinName] = useState(plant?.latinName ?? '');
   const [acquiredOn, setAcquiredOn] = useState(plant?.acquiredOn ?? '');
   const [notes, setNotes] = useState(plant?.notes ?? '');
+  // A packet that has come up starts with them on.
+  const [checkIns, setCheckIns] = useState(plant?.checkinsFrom != null || plant?.kind === PlantKinds.SeedPacket);
   const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
@@ -65,6 +67,7 @@ export default function PlantForm({
         latinName: latinName.trim() === '' ? null : latinName.trim(),
         acquiredOn: acquiredOn === '' ? null : acquiredOn,
         notes,
+        checkIns,
       });
 
       onSaved(saved, null);
@@ -190,6 +193,14 @@ export default function PlantForm({
           Got it on
           <input type="date" value={acquiredOn} onChange={(e) => setAcquiredOn(e.target.value)} />
         </label>
+
+        {/* A new plant always starts with them on. */}
+        {plant && !seed && (
+          <label className="checkbox">
+            <input type="checkbox" checked={checkIns} onChange={(e) => setCheckIns(e.target.checked)} />
+            Daily check-in
+          </label>
+        )}
       </div>
 
       <label>

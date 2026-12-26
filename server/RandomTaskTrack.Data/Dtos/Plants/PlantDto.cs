@@ -18,6 +18,10 @@ public class PlantDto
     public string? Species { get; set; }
     public string? LatinName { get; set; }
     public DateOnly? AcquiredOn { get; set; }
+
+    /// <summary>The day daily check-ins were switched on, null while they are off.</summary>
+    public DateOnly? CheckinsFrom { get; set; }
+
     public string Notes { get; set; } = "";
     public string Description { get; set; } = "";
 
@@ -39,6 +43,14 @@ public class PlantDto
     /// <summary>The health log, newest first. Its photos are listed here and
     /// not under Photos.</summary>
     public List<PlantHealthCheckDto> HealthChecks { get; set; } = new();
+
+    /// <summary>The last month's check-ins, newest first. A day that is not here
+    /// was missed.</summary>
+    public List<PlantCheckIn> CheckIns { get; set; } = new();
+
+    /// <summary>The last month's care, done or skipped, newest first — what the
+    /// check-in history says was done on each day.</summary>
+    public List<TaskListItemDto> CareLog { get; set; } = new();
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

@@ -26,6 +26,8 @@ public static class ExceptionCodes
     public const string PLANT_NOT_FOUND = "PLANT_NOT_FOUND";
     public const string PLANT_RESEARCH_FAILED = "PLANT_RESEARCH_FAILED";
     public const string PLANT_HEALTH_CHECK_NOT_FOUND = "PLANT_HEALTH_CHECK_NOT_FOUND";
+    public const string PLANT_CHECKINS_OFF = "PLANT_CHECKINS_OFF";
+    public const string PLANT_CHECKIN_TASKS_DUE = "PLANT_CHECKIN_TASKS_DUE";
 
     public const string FINANCE_ACCOUNT_NOT_FOUND = "FINANCE_ACCOUNT_NOT_FOUND";
     public const string FINANCE_ACCOUNT_NAME_EXISTS = "FINANCE_ACCOUNT_NAME_EXISTS";

@@ -135,9 +135,22 @@ public class CompleteTaskOperation : BaseOperation<CompleteTaskRequest, Complete
             Status = TaskItemStatus.Pending
         };
 
-        // Can no-op if an instance already sits on that date; either way the
-        // watermark moves so the sweep does not double up.
-        if (await _tasksRepository.TryCreateFromRecurrenceAsync(next, unitOfWork))
+        bool created = await _tasksRepository.TryCreateFromRecurrenceAsync(next, unitOfWork);
+
+        // Ticked ahead of its date, the next one can land on the very row that
+        // was just finished. Nothing else would ever restart the schedule, so it
+        // counts from that date instead.
+        if (!created && task.DueOn > completedOn &&
+            _materializer.GetNextDueAfterCompletion(recurrence, task.DueOn) is { } afterThis)
+        {
+            nextDue = afterThis;
+            next.DueOn = afterThis;
+            created = await _tasksRepository.TryCreateFromRecurrenceAsync(next, unitOfWork);
+        }
+
+        // Can still no-op if an instance already sits on that date; either way
+        // the watermark moves so the sweep does not double up.
+        if (created)
         {
             response.NextTaskId = next.Id;
             response.NextDueOn = next.DueOn;

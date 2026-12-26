@@ -99,6 +99,7 @@ Jenkinsfile   build → push → deploy
 | GET | `/api/plants/photos/{id}` · DELETE | the image bytes · remove a stage |
 | POST | `/api/plants/{id}/schedule` | turn chosen care lines into recurrences |
 | POST | `/api/plants/{id}/sowing` | date a seed packet's plan from the day it gets sown |
+| POST | `/api/plants/{id}/checkin` | confirm today's check-in, with an optional note; refused while care is still due |
 | POST | `/api/plants/{id}/health` | add to the health log — a comment, up to four photos, a verdict; saves only |
 | POST | `/api/plants/health/{id}/diagnosis` | *job* — ask the AI what is wrong and how to fix it |
 | POST | `/api/plants/health/{id}/plan` | put chosen treatment steps on the board as dated tasks, once |
@@ -259,6 +260,15 @@ cascades on delete, unlike the care tasks, which have no foreign key to cascade
 from. The list queries never select the `image` column; the UI fetches each
 photo separately, with the bearer token, because an `<img>` tag cannot send a
 header.
+
+**A check-in is a row, and a missed day is the lack of one.** `plant_checkins`
+says somebody looked at a plant on a day, including when nothing was due. It is
+not a daily recurrence: that would add a row to the board per plant per day, and
+a missed one would sit there late. `plant_plants.checkins_from` is the day they
+were switched on, null for off, and is where missed days start counting. Care
+that is due has to be done, skipped or moved before the day can be confirmed.
+Moving exists because a skip waits out the whole interval, which is wrong for
+soil that is merely still damp.
 
 **Plant health is a log, not a ticket.** One table, `plant_health_checks`, one
 row per entry: a comment, photos, a verdict, a diagnosis, in any combination.
@@ -450,6 +460,12 @@ starts against an un-migrated database" from `depends_on`. A Helm `pre-install`
 hook runs before Postgres exists and a `post-install` hook deadlocks `--wait`,
 so the migrate Job is a plain resource and the API blocks on an init container
 until `tracker.task_domains` answers.
+
+**Later: HTTPS.** The app is served over plain HTTP on the local network, and
+browsers only give a page the live camera over HTTPS. Until that changes, a QR
+scanner in the app has to read the code out of a photo instead. The chart takes
+`ingress.tls.enabled` and `ingress.tls.secretName`, but the Jenkinsfile does not
+pass them, so a release would switch it back off until it does.
 
 The ingress sends `/api` and `/health` to the API and everything else to the
 UI. They are same-origin there, so CORS never comes into play in a cluster.

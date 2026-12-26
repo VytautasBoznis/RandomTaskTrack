@@ -142,6 +142,16 @@ public class PlantsController : BaseController
         return Ok(await _operationFactory.Get<CreatePlantScheduleOperation>().Run(request));
     }
 
+    /// <summary>Confirms today's check-in. Refused while care is still due.</summary>
+    [HttpPost("{id:guid}/checkin")]
+    public async Task<IActionResult> CheckIn(Guid id, CheckInPlantRequest request)
+    {
+        request.PlantId = id;
+        request.SessionUserData = GetSessionModelFromJwt();
+
+        return Ok(await _operationFactory.Get<CheckInPlantOperation>().Run(request));
+    }
+
     /// <summary>Adds an entry to the health log: a comment, photos, or both.</summary>
     [HttpPost("{id:guid}/health")]
     public async Task<IActionResult> AddHealthCheck(Guid id, AddPlantHealthCheckRequest request)

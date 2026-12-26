@@ -64,6 +64,12 @@ export interface DashboardLearning {
   nextDueOn: string;
 }
 
+/** Today's plant check-ins, as the one line the board has for them. */
+export interface DashboardCheckIns {
+  total: number;
+  left: number;
+}
+
 export interface Dashboard {
   today: string;
   overdue: TaskListItem[];
@@ -72,6 +78,7 @@ export interface Dashboard {
   completedToday: TaskListItem[];
   /** Kept out of the buckets above — the server files these here instead. */
   learning: DashboardLearning[];
+  checkIns: DashboardCheckIns;
   streaks: DomainStreak[];
 }
 
@@ -377,6 +384,13 @@ export interface AiJob {
   error: string | null;
 }
 
+/** One day somebody confirmed looking at the plant. */
+export interface PlantCheckIn {
+  id: string;
+  checkedOn: string;
+  note: string;
+}
+
 export interface Plant {
   id: string;
   kind: PlantKind;
@@ -400,6 +414,12 @@ export interface Plant {
   photos: PlantPhoto[];
   /** Newest first. Their photos are not among the ones above. */
   healthChecks: PlantHealthCheck[];
+  /** The day daily check-ins were switched on, null while they are off. */
+  checkinsFrom: string | null;
+  /** The last month's, newest first. A day that is not here was missed. */
+  checkIns: PlantCheckIn[];
+  /** The last month's finished care, newest first. */
+  careLog: TaskListItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -426,6 +446,7 @@ export interface PlantEdit {
   latinName?: string | null;
   acquiredOn?: string | null;
   notes?: string;
+  checkIns?: boolean;
 }
 
 /** What the photo uploader sends. A null stage asks the AI to read one. */

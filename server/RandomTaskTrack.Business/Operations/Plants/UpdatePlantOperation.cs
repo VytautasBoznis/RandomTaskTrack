@@ -3,27 +3,32 @@ using Microsoft.Extensions.Logging;
 using RandomTaskTrack.Business.Base;
 using RandomTaskTrack.Business.Plants;
 using RandomTaskTrack.Data.Models.Constants;
+using RandomTaskTrack.Data.Models.Enums;
 using RandomTaskTrack.Data.Models.Exceptions;
 using RandomTaskTrack.Data.Models.Plants;
 using RandomTaskTrack.Data.Request.Plants;
 using RandomTaskTrack.Data.Response.Plants;
 using RandomTaskTrack.Interfaces.Base;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
+using RandomTaskTrack.Interfaces.Services;
 
 namespace RandomTaskTrack.Business.Operations.Plants;
 
 public class UpdatePlantOperation : BaseOperation<UpdatePlantRequest, UpdatePlantResponse>
 {
     private readonly IPlantsRepository _plantsRepository;
+    private readonly IClock _clock;
 
     public UpdatePlantOperation(
         ILogger<UpdatePlantOperation> logger,
         IValidator<UpdatePlantRequest> validator,
         IUnitOfWorkFactory unitOfWorkFactory,
         OperationFactory operationFactory,
-        IPlantsRepository plantsRepository) : base(logger, unitOfWorkFactory, operationFactory, validator)
+        IPlantsRepository plantsRepository,
+        IClock clock) : base(logger, unitOfWorkFactory, operationFactory, validator)
     {
         _plantsRepository = plantsRepository;
+        _clock = clock;
     }
 
     protected override bool RequiresTransaction => true;
@@ -32,6 +37,9 @@ public class UpdatePlantOperation : BaseOperation<UpdatePlantRequest, UpdatePlan
     {
         Plant plant = await _plantsRepository.GetByIdAsync(request.Id, unitOfWork)
                       ?? throw new NotFoundException($"No plant with id {request.Id}", ExceptionCodes.PLANT_NOT_FOUND);
+
+        // A packet that has come up starts being looked at, unless told otherwise.
+        bool sprouted = plant.Kind == PlantKind.SeedPacket && request.Kind == PlantKind.Plant;
 
         // Null is "leave alone" throughout, so the form can send only what it
         // touched. The profile is not editable here at all — it belongs to the
@@ -44,6 +52,12 @@ public class UpdatePlantOperation : BaseOperation<UpdatePlantRequest, UpdatePlan
         plant.LatinName = request.LatinName ?? plant.LatinName;
         plant.AcquiredOn = request.AcquiredOn ?? plant.AcquiredOn;
         plant.Notes = request.Notes ?? plant.Notes;
+
+        bool checkIns = plant.Kind == PlantKind.Plant
+                        && (request.CheckIns ?? (sprouted || plant.CheckinsFrom.HasValue));
+
+        // Keeps the day it was switched on, which is where missed days count from.
+        plant.CheckinsFrom = checkIns ? plant.CheckinsFrom ?? _clock.Today : null;
 
         await _plantsRepository.UpdateAsync(plant, unitOfWork);
 

@@ -15,28 +15,15 @@ import {
 import { shortDate, todayIso } from '../format';
 import { useBusy, useRunningJob } from '../hooks';
 import { prepare } from '../photo';
+import { careTitleOf } from '../tasks';
 import { confirmFirst } from '../ui/confirm';
 import { FormSheet } from '../ui/Sheet';
+import PlantCheckIn, { CheckInHistory, dueNow } from './PlantCheckIn';
 import PlantHealth, { HealthBadge, healthOf, type HealthEntry } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
 import TaskRow from './TaskRow';
 import { PlantKinds } from '../types';
 import type { Plant, PlantProfile, TaskItemStatus, TaskListItem } from '../types';
-
-/**
- * Which care line or sowing step a task or schedule came from. The server
- * stashes it in the payload precisely so this does not have to reverse-engineer
- * it out of the title, which carries the plant's name too.
- */
-function careTitleOf(data: string): string | null {
-  try {
-    const parsed = JSON.parse(data) as { careTitle?: unknown };
-
-    return typeof parsed.careTitle === 'string' ? parsed.careTitle : null;
-  } catch {
-    return null;
-  }
-}
 
 const CARE_FIELDS: { label: string; key: keyof PlantProfile }[] = [
   { label: 'Water', key: 'water' },
@@ -87,6 +74,11 @@ export default function PlantCard({
   const profile = plant.profile;
   const seed = plant.kind === PlantKinds.SeedPacket;
   const sowing = seed ? (profile?.sowing ?? null) : null;
+
+  // With check-ins on, what is due sits with the button that waits for it.
+  const checkIns = plant.checkinsFrom !== null;
+  const due = dueNow(plant);
+  const toDo = checkIns ? plant.tasks.filter((task) => !due.includes(task)) : plant.tasks;
 
   // A care line is spoken for by a schedule; a sowing step by a dated task.
   // Both are keyed the same way, so both come out of the same two sets.
@@ -262,14 +254,22 @@ export default function PlantCard({
 
       {/* What to do about it comes before what to know about it: this gets
           opened with a watering can in hand. */}
-      <section className="block">
-        <h3>To do</h3>
+      {checkIns && (
+        <section className="block">
+          <h3>Today's check-in</h3>
+          <PlantCheckIn plant={plant} busy={busy} run={run} onChanged={onChanged} onReload={onReload} />
+          <CheckInHistory plant={plant} />
+        </section>
+      )}
 
-        {plant.tasks.length === 0 ? (
+      <section className="block">
+        <h3>{checkIns ? 'Coming up' : 'To do'}</h3>
+
+        {toDo.length === 0 ? (
           <p className="empty">Nothing on the board.</p>
         ) : (
           <ul className="tasks">
-            {plant.tasks.map((task) => (
+            {toDo.map((task) => (
               <TaskRow key={task.id} task={task} today={todayIso()} busy={busy !== null} dated onComplete={complete} />
             ))}
           </ul>

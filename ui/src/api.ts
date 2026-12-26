@@ -194,6 +194,13 @@ export const completeTask = (id: string, status: TaskItemStatus) =>
     body: JSON.stringify({ status }),
   });
 
+/** Only the date: the server leaves alone whatever is not sent. */
+export const moveTask = (id: string, dueOn: string) =>
+  request<{ task: TaskListItem }>(`/tasks/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ dueOn }),
+  });
+
 export const deleteTask = (id: string) =>
   request<{ success: boolean }>(`/tasks/${id}`, { method: 'DELETE' });
 
@@ -418,6 +425,15 @@ export const createTreatmentPlan = (checkId: string, steps: PlantTreatmentStep[]
 
 export const deletePlantHealthCheck = (checkId: string) =>
   request<{ success: boolean }>(`/plants/health/${checkId}`, { method: 'DELETE' });
+
+/** Confirms today's check-in. Refused while care is still due. */
+export const checkInPlant = async (id: string, note: string | null) =>
+  (
+    await request<{ plant: Plant }>(`/plants/${id}/checkin`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    })
+  ).plant;
 
 export const deletePlant = (id: string) =>
   request<{ success: boolean; deletedRecurrenceCount: number; deletedTaskCount: number }>(`/plants/${id}`, {

@@ -2,11 +2,22 @@ const DAY = 86_400_000;
 
 const parse = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`);
 
-/** Local, not UTC: just after midnight in Vilnius it is already the new day. */
-export function todayIso() {
-  const now = new Date();
+const isoOf = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+/** Local, not UTC: just after midnight in Vilnius it is already the new day. */
+export const todayIso = () => isoOf(new Date());
+
+/** The local day a UTC timestamp fell on. */
+export const localDay = (timestamp: string) => isoOf(new Date(timestamp));
+
+/** By the calendar rather than by 24 hours, which a clock change would throw off. */
+export function addDays(iso: string, days: number) {
+  const date = parse(iso);
+
+  date.setDate(date.getDate() + days);
+
+  return isoOf(date);
 }
 
 /** Rounded, because a day across a clock change is 23 or 25 hours long. */

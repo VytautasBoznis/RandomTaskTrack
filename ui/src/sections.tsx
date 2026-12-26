@@ -18,6 +18,7 @@ import FinanceCash from './components/FinanceCash';
 import FinanceOverviewPane from './components/FinanceOverviewPane';
 import LearningPaths from './components/LearningPaths';
 import Notes from './components/Notes';
+import PlantCheckIns from './components/PlantCheckIns';
 import Plants from './components/Plants';
 import RecipeHistory from './components/RecipeHistory';
 import RecipeSearch from './components/RecipeSearch';
@@ -70,7 +71,10 @@ export const SECTIONS: Section[] = [
     id: 'plants',
     label: 'Plants',
     icon: Sprout,
-    views: [{ id: 'all', label: 'All', component: Plants }],
+    views: [
+      { id: 'all', label: 'All', component: Plants },
+      { id: 'checkin', label: 'Check-in', component: PlantCheckIns },
+    ],
   },
   {
     id: 'finance',

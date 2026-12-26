@@ -906,6 +906,26 @@ span.check:has(.lucide-skip-forward) {
   .task .row-actions {
     gap: 6px;
   }
+
+  /* Except in a check-in. Skip and Tomorrow do different things to a schedule,
+     and a finger gets no tooltip to tell the icons apart by. */
+  .due .task {
+    flex-wrap: wrap;
+  }
+
+  .due .row-actions {
+    flex-basis: 100%;
+    padding-left: calc(var(--tap) + 12px);
+  }
+
+  .due .task .row-actions .ghost {
+    padding: 0 14px;
+    width: auto;
+  }
+
+  .due .task .row-actions .ghost span {
+    display: inline;
+  }
 }
 
 .streaks {
@@ -1121,6 +1141,36 @@ span.check:has(.lucide-skip-forward) {
 
 .thumb > * {
   border-radius: 0;
+}
+
+/* ── Check-in ─────────────────────────────────────────────────────────────── */
+
+.check-in {
+  display: grid;
+  gap: 12px;
+}
+
+.check-in-head {
+  align-items: center;
+  color: var(--text);
+  display: flex;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.check-in-head > svg {
+  color: var(--muted);
+}
+
+.checked-in {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.checked-in > svg {
+  color: var(--ok);
 }
 
 /* ── Detail ───────────────────────────────────────────────────────────────── */

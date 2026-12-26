@@ -1,4 +1,4 @@
-import { Check, Pencil, SkipForward, Trash2 } from 'lucide-react';
+import { CalendarArrowUp, Check, Pencil, SkipForward, Trash2 } from 'lucide-react';
 import { dayLabel, lateBy } from '../format';
 import { domainHue, hueStyle } from '../hues';
 import { TaskStatus } from '../types';
@@ -15,6 +15,7 @@ export default function TaskRow({
   busy,
   dated = false,
   onComplete,
+  onTomorrow,
   onEdit,
   onDelete,
 }: {
@@ -23,6 +24,8 @@ export default function TaskRow({
   busy: boolean;
   dated?: boolean;
   onComplete: (task: TaskListItem, status: TaskItemStatus) => void;
+  /** Not today, but still to do. Skipping instead waits out the whole interval. */
+  onTomorrow?: () => void;
   onEdit?: (task: TaskListItem) => void;
   /** Only offered on the row once a task is finished; before that it is in the edit sheet. */
   onDelete?: (task: TaskListItem) => void;
@@ -74,6 +77,11 @@ export default function TaskRow({
             >
               <SkipForward /> <span>Skip</span>
             </button>
+            {onTomorrow && (
+              <button type="button" className="ghost" title="Tomorrow" disabled={busy} onClick={onTomorrow}>
+                <CalendarArrowUp /> <span>Tomorrow</span>
+              </button>
+            )}
             {onEdit && (
               <button type="button" className="ghost" title="Edit" onClick={() => onEdit(task)}>
                 <Pencil /> <span>Edit</span>

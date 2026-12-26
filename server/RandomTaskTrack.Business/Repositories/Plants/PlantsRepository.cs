@@ -11,7 +11,7 @@ namespace RandomTaskTrack.Business.Repositories.Plants;
 public class PlantsRepository : IPlantsRepository
 {
     private const string SelectColumns = @"
-        id, kind, name, location, species, latin_name, acquired_on, notes, description,
+        id, kind, name, location, species, latin_name, acquired_on, checkins_from, notes, description,
         profile::text AS profile, researched_at, research_model, created_at, updated_at";
 
     /// <summary>Everything but the bytes. See PlantPhotoDto for why.</summary>
@@ -57,10 +57,10 @@ public class PlantsRepository : IPlantsRepository
     {
         await unitOfWork.Connection.ExecuteAsync(
             @"INSERT INTO tracker.plant_plants
-                  (id, kind, name, location, species, latin_name, acquired_on, notes,
+                  (id, kind, name, location, species, latin_name, acquired_on, checkins_from, notes,
                    description, profile, researched_at, research_model)
               VALUES
-                  (@Id, @Kind, @Name, @Location, @Species, @LatinName, @AcquiredOn, @Notes,
+                  (@Id, @Kind, @Name, @Location, @Species, @LatinName, @AcquiredOn, @CheckinsFrom, @Notes,
                    @Description, @Profile::jsonb, @ResearchedAt, @ResearchModel)",
             plant,
             unitOfWork.Transaction);
@@ -70,14 +70,15 @@ public class PlantsRepository : IPlantsRepository
     {
         await unitOfWork.Connection.ExecuteAsync(
             @"UPDATE tracker.plant_plants
-              SET kind        = @Kind,
-                  name        = @Name,
-                  location    = @Location,
-                  species     = @Species,
-                  latin_name  = @LatinName,
-                  acquired_on = @AcquiredOn,
-                  notes       = @Notes,
-                  updated_at  = now()
+              SET kind          = @Kind,
+                  name          = @Name,
+                  location      = @Location,
+                  species       = @Species,
+                  latin_name    = @LatinName,
+                  acquired_on   = @AcquiredOn,
+                  checkins_from = @CheckinsFrom,
+                  notes         = @Notes,
+                  updated_at    = now()
               WHERE id = @Id",
             plant,
             unitOfWork.Transaction);
@@ -264,6 +265,57 @@ public class PlantsRepository : IPlantsRepository
             unitOfWork.Transaction);
 
         return affected > 0;
+    }
+
+    public async Task<List<PlantCheckIn>> GetCheckInsAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<PlantCheckIn>(
+            @"SELECT id, plant_id, checked_on, note
+              FROM tracker.plant_checkins
+              WHERE plant_id = ANY(@ids)
+                AND checked_on >= current_date - 31
+              ORDER BY checked_on DESC",
+            new { ids = plantIds.ToArray() },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task AddCheckInAsync(PlantCheckIn checkIn, IUnitOfWork unitOfWork)
+    {
+        await unitOfWork.Connection.ExecuteAsync(
+            @"INSERT INTO tracker.plant_checkins (id, plant_id, checked_on, note)
+              VALUES (@Id, @PlantId, @CheckedOn, @Note)
+              ON CONFLICT (plant_id, checked_on) DO NOTHING",
+            checkIn,
+            unitOfWork.Transaction);
+    }
+
+    public async Task<DashboardCheckInsDto> CountCheckInsAsync(DateOnly today, IUnitOfWork unitOfWork)
+    {
+        return await unitOfWork.Connection.QuerySingleAsync<DashboardCheckInsDto>(
+            @"SELECT count(*)::int AS total,
+                     (count(*) FILTER (WHERE c.id IS NULL))::int AS left
+              FROM tracker.plant_plants p
+              LEFT JOIN tracker.plant_checkins c ON c.plant_id = p.id AND c.checked_on = @today
+              WHERE p.checkins_from IS NOT NULL",
+            new { today },
+            unitOfWork.Transaction);
+    }
+
+    public async Task<List<TaskListItemDto>> GetCareLogAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<TaskListItemDto>(
+            $@"SELECT id, title, data::text AS data, due_on, status, completed_at
+               FROM tracker.task_tasks
+               WHERE completed_at >= now() - interval '31 days'
+                 AND status <> @pending
+                 AND {ByPlantId}
+               ORDER BY completed_at DESC",
+            new { plantIds = ToTextIds(plantIds), pending = (int)TaskItemStatus.Pending },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
     }
 
     public async Task<List<TaskListItemDto>> GetPendingTasksAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)
