@@ -28,10 +28,10 @@ namespace RandomTaskTrack.Business.Recipes;
 /// response straight into a Postgres binary COPY.
 ///
 /// Re-running is incremental and safe. Rows land in a temp table and cross into
-/// the catalog in one INSERT ... ON CONFLICT DO NOTHING, so a second run adds
-/// only what is new, and a pod that dies mid-import leaves nothing behind: the
-/// temp table goes with the connection and the single promoting statement either
-/// commits whole or not at all.
+/// the catalog a batch at a time by INSERT ... ON CONFLICT DO NOTHING, so a
+/// second run adds only what is new. A pod that dies mid-import keeps the
+/// batches it finished, and the next run fills in the rest: a feed counts as
+/// loaded only once tracker.recipe_catalog_feeds says it was read to the end.
 /// </summary>
 public partial class RecipeCatalogImporter : IRecipeCatalogImporter
 {
@@ -174,15 +174,17 @@ public partial class RecipeCatalogImporter : IRecipeCatalogImporter
     }
 
     /// <summary>
-    /// Skips a feed that already has rows. Without this, "check for new" would
-    /// re-stream two gigabytes to discover it has them all — and adding the
-    /// second feed to an existing install would cost that for nothing.
+    /// Skips a feed that has been read to the end. Without this, "check for new"
+    /// would re-stream two gigabytes to discover it has them all — and adding the
+    /// second feed to an existing install would cost that for nothing. Having
+    /// rows is not enough: batches commit as they go, so an interrupted run
+    /// leaves some behind and still needs finishing.
     /// </summary>
     private async Task<long> ImportFeedAsync(
         NpgsqlConnection connection, string feed, string url, Func<CsvReader, string, CatalogRow?> parse)
     {
         await using (var loaded = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT 1 FROM tracker.recipe_catalog WHERE feed = @feed)", connection))
+            "SELECT EXISTS (SELECT 1 FROM tracker.recipe_catalog_feeds WHERE feed = @feed)", connection))
         {
             loaded.Parameters.AddWithValue("feed", feed);
 
@@ -216,6 +218,7 @@ public partial class RecipeCatalogImporter : IRecipeCatalogImporter
 
         long written = 0;
         long added = 0;
+        bool capped = false;
 
         // Flushed in batches rather than one enormous COPY. Ten minutes of
         // streaming is long enough for a network blip, and losing all of it to a
@@ -271,6 +274,7 @@ public partial class RecipeCatalogImporter : IRecipeCatalogImporter
 
                 if (_options.CatalogMaxRows > 0 && written >= _options.CatalogMaxRows)
                 {
+                    capped = true;
                     break;
                 }
             }
@@ -282,7 +286,19 @@ public partial class RecipeCatalogImporter : IRecipeCatalogImporter
             await writer.DisposeAsync();
         }
 
-        return added + await PromoteAsync(connection);
+        added += await PromoteAsync(connection);
+
+        // A capped run stopped early on purpose, so raising the cap later has to
+        // be able to pick up the rest.
+        if (!capped)
+        {
+            await using var complete = new NpgsqlCommand(
+                "INSERT INTO tracker.recipe_catalog_feeds (feed) VALUES (@feed) ON CONFLICT DO NOTHING", connection);
+            complete.Parameters.AddWithValue("feed", feed);
+            await complete.ExecuteNonQueryAsync();
+        }
+
+        return added;
     }
 
     private static Task<NpgsqlBinaryImporter> OpenAsync(NpgsqlConnection connection) =>

@@ -416,9 +416,11 @@ the reminder it had already written.
 The catalog is opt-in and loads from the Recipes tab — 2.2M recipes, ~2GB,
 streamed straight into Postgres by `RecipeCatalogImporter` with no key and no
 quota. It runs in the background and the tab polls. Re-running is incremental:
-rows land in a temp table and cross over with `ON CONFLICT DO NOTHING`, so a
-second run adds only what is new and a pod that dies mid-import leaves nothing
-half-written. `Recipes:CatalogMaxRows` caps it if 2GB is too much.
+rows land in a temp table and cross over in batches with `ON CONFLICT DO
+NOTHING`, so a second run adds only what is new. A pod that dies mid-import keeps
+the batches it finished, and pressing the button again picks up the rest: a feed
+is skipped only once `recipe_catalog_feeds` records it as read to the end.
+`Recipes:CatalogMaxRows` caps it if 2GB is too much.
 
 ## Kubernetes
 
