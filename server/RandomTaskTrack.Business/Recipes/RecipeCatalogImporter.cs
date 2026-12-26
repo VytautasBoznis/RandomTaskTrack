@@ -199,10 +199,7 @@ public partial class RecipeCatalogImporter : IRecipeCatalogImporter
         HttpClient client = _httpClientFactory.CreateClient(nameof(RecipeCatalogImporter));
         client.Timeout = Timeout.InfiniteTimeSpan;
 
-        using HttpResponseMessage response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
-
-        await using Stream stream = await response.Content.ReadAsStreamAsync();
+        await using var stream = new ResumingHttpStream(client, url);
         using var reader = new StreamReader(stream);
         using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
         {
