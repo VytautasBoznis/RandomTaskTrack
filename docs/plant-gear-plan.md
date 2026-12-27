@@ -10,8 +10,8 @@ the status here when a chunk is done.
 | 3 | Quirks and warnings | S | – | Built 2026-12-27 (no migration), no real lookup tried yet |
 | 4 | Gear inventory | M | – | Built 2026-12-27 (`v0.18`) |
 | 5 | Projects | L | 4 | Built 2026-12-27 (`v0.19`), no real answer tried yet |
-| 6 | Wanted plants | M | 5 | Next |
-| 7 | Plant finder | L | 3, 6 | To do |
+| 6 | Wanted plants | M | 5 | Built 2026-12-27 (`v0.20`), no real answer tried yet |
+| 7 | Plant finder | L | 3, 6 | Next |
 
 ## What this is for
 
@@ -28,7 +28,7 @@ could I keep, what would I need for it, and do I have that already".
 - Ways to do things are visible buttons with words on them. It is a touch
   screen, so there are no tooltips.
 - Asking the AI is a job (`AiJobRunner`), and nothing is asked for twice.
-- Migrations are never edited once applied. The next version is `v0.20`.
+- Migrations are never edited once applied. The next version is `v0.21`.
 
 ## 1. Daily check-in (done)
 
@@ -176,12 +176,7 @@ Projects are the second view under Gear. How it is built is in the README, under
 
 Still to do by hand: ask about one real project, and check the matches and prices.
 
-For chunk 6: the table is `gear_needs`, and `plant_id` is there and unused.
-`NeedsList` does not care who a need belongs to except for the ID it is given.
-`AiNeedsFinder` and its prompt are about building something, so a plant needs a
-prompt of its own.
-
-## 6. Wanted plants
+## 6. Wanted plants (built)
 
 - A third kind in `plant_plants` (`kind = 3`), next to plant and seed packet.
   "I have it now" is one UPDATE that keeps photos, notes and needs, and switches
@@ -193,6 +188,24 @@ prompt of its own.
 
 **Done when:** a wanted plant shows its gaps, and becomes a real one without
 anything being typed again.
+
+"A plant I want" is the third choice when adding a plant, and wanted plants have
+their own group at the end of the list. How it is built is in the README, under
+"Things worth knowing". Decided while building:
+
+- The check is a button, "What am I missing?", on every plant. Unlike a project,
+  adding a wanted plant does not start it: it goes by the lookup, which is still
+  running then.
+- Seed packets have the button too, and get what it takes to sow and raise them.
+- Edit can turn a plant back into a wanted one, for a slip of the finger, until it
+  has care on the board.
+
+Still to do by hand: fill in the home conditions in Settings, ask about one real
+wanted plant and one owned one, and check the lists.
+
+For chunk 7: "Add to wanted" is `POST /api/plants` with `kind = 3`. It takes a Latin
+name, which the lookup keeps. `INeedsFinder.FindForPlantAsync` takes a `PlantDto`,
+which does not have to be saved yet.
 
 ## 7. Plant finder
 

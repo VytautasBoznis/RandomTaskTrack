@@ -6,6 +6,7 @@ import { href } from '../routes';
 import { Item } from '../ui/Split';
 import PlantForm from './PlantForm';
 import PlantPhotoImg from './PlantPhotoImg';
+import { PlantKinds } from '../types';
 import type { AiJob, Plant } from '../types';
 
 /**
@@ -75,7 +76,7 @@ export default function PlantFromLabel({
         <section className="card">
           <h2>Which one is it?</h2>
           <p className="muted">
-            The label says {[label.name, label.latinName].filter(Boolean).join(', ')}. You have {found.length} of those.
+            The label says {[label.name, label.latinName].filter(Boolean).join(', ')}. That fits {found.length} of your plants.
           </p>
 
           <div className="choices">
@@ -92,7 +93,7 @@ export default function PlantFromLabel({
                     </span>
                   }
                   title={plant.name}
-                  sub={[plant.species, plant.location].filter(Boolean).join(', ')}
+                  sub={[plant.kind === PlantKinds.Wanted && 'Wanted', plant.species, plant.location].filter(Boolean).join(', ')}
                 />
               ))}
           </div>

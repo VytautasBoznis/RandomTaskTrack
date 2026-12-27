@@ -3,6 +3,7 @@ using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Dtos.Tasks;
 using RandomTaskTrack.Data.Models.Ai;
 using RandomTaskTrack.Data.Models.Plants;
+using RandomTaskTrack.Data.Models.Projects;
 
 namespace RandomTaskTrack.Business.Plants;
 
@@ -47,7 +48,8 @@ internal static class PlantMapper
         List<PlantPhotoDto> photos,
         List<PlantHealthCheck> healthChecks,
         List<PlantCheckIn> checkIns,
-        List<TaskListItemDto> careLog) => new()
+        List<TaskListItemDto> careLog,
+        List<Need> needs) => new()
     {
         Id = plant.Id,
         Kind = plant.Kind,
@@ -73,6 +75,10 @@ internal static class PlantMapper
         HealthChecks = healthChecks.Select(ToDto).ToList(),
         CheckIns = checkIns,
         CareLog = careLog,
+        Needs = needs,
+        NeedsSummary = plant.NeedsSummary,
+        NeedsAskedAt = plant.NeedsAskedAt,
+        NeedsModel = plant.NeedsModel,
         CreatedAt = plant.CreatedAt,
         UpdatedAt = plant.UpdatedAt
     };

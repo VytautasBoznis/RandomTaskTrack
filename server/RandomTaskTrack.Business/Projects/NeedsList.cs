@@ -10,7 +10,7 @@ internal static class NeedsList
     /// they rejected does not come back, and a need they said anything about stays
     /// on the list even when the AI left it out this time.
     /// </summary>
-    public static List<Need> Merge(Guid projectId, List<Need> current, List<Need> answer, HashSet<Guid> gearIds)
+    public static List<Need> Merge(List<Need> current, List<Need> answer, HashSet<Guid> gearIds)
     {
         List<Need> left = current.ToList();
         var merged = new List<Need>();
@@ -53,7 +53,6 @@ internal static class NeedsList
 
         for (int i = 0; i < merged.Count; i++)
         {
-            merged[i].ProjectId = projectId;
             merged[i].Position = i;
         }
 

@@ -38,8 +38,9 @@ public class UpdatePlantOperation : BaseOperation<UpdatePlantRequest, UpdatePlan
         Plant plant = await _plantsRepository.GetByIdAsync(request.Id, unitOfWork)
                       ?? throw new NotFoundException($"No plant with id {request.Id}", ExceptionCodes.PLANT_NOT_FOUND);
 
-        // A packet that has come up starts being looked at, unless told otherwise.
-        bool sprouted = plant.Kind == PlantKind.SeedPacket && request.Kind == PlantKind.Plant;
+        // A packet that has come up, or a wanted plant that has arrived, starts being
+        // looked at, unless told otherwise.
+        bool isNew = plant.Kind != PlantKind.Plant && request.Kind == PlantKind.Plant;
 
         // Null is "leave alone" throughout, so the form can send only what it
         // touched. The profile is not editable here at all — it belongs to the
@@ -54,7 +55,7 @@ public class UpdatePlantOperation : BaseOperation<UpdatePlantRequest, UpdatePlan
         plant.Notes = request.Notes ?? plant.Notes;
 
         bool checkIns = plant.Kind == PlantKind.Plant
-                        && (request.CheckIns ?? (sprouted || plant.CheckinsFrom.HasValue));
+                        && (request.CheckIns ?? (isNew || plant.CheckinsFrom.HasValue));
 
         // Keeps the day it was switched on, which is where missed days count from.
         plant.CheckinsFrom = checkIns ? plant.CheckinsFrom ?? _clock.Today : null;

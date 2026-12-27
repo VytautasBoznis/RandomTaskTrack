@@ -8,8 +8,8 @@ public class UpdatePlantRequest : AuthenticatedRequest
 {
     public Guid Id { get; set; }
 
-    /// <summary>Send Plant to promote a packet that has come up. Its photos,
-    /// tasks and profile all stay where they are.</summary>
+    /// <summary>Send Plant for a packet that has come up, or a wanted plant that is
+    /// there now. Its photos, tasks, needs and profile all stay where they are.</summary>
     public PlantKind? Kind { get; set; }
 
     public string? Name { get; set; }
@@ -24,6 +24,6 @@ public class UpdatePlantRequest : AuthenticatedRequest
     public string? Notes { get; set; }
 
     /// <summary>Switches daily check-ins on or off. Means nothing for a seed
-    /// packet, which never has them.</summary>
+    /// packet or a wanted plant, which never have them.</summary>
     public bool? CheckIns { get; set; }
 }

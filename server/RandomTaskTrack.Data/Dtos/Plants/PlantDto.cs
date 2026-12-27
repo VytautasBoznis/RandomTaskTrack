@@ -1,6 +1,7 @@
 using RandomTaskTrack.Data.Dtos.Tasks;
 using RandomTaskTrack.Data.Models.Enums;
 using RandomTaskTrack.Data.Models.Plants;
+using RandomTaskTrack.Data.Models.Projects;
 
 namespace RandomTaskTrack.Data.Dtos.Plants;
 
@@ -51,6 +52,15 @@ public class PlantDto
     /// <summary>The last month's care, done or skipped, newest first — what the
     /// check-in history says was done on each day.</summary>
     public List<TaskListItemDto> CareLog { get; set; } = new();
+
+    /// <summary>What it takes to keep it, and which of that there is.</summary>
+    public List<Need> Needs { get; set; } = new();
+
+    /// <summary>How well the home suits it. Empty until somebody has asked.</summary>
+    public string NeedsSummary { get; set; } = "";
+
+    public DateTime? NeedsAskedAt { get; set; }
+    public string? NeedsModel { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

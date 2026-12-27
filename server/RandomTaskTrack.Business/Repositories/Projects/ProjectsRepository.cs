@@ -9,10 +9,6 @@ public class ProjectsRepository : IProjectsRepository
 {
     private const string ProjectColumns = "id, title, details, summary, asked_at, ask_model, created_at, updated_at";
 
-    private const string NeedColumns = @"
-        id, project_id, position, kind, name, quantity, specs, why, optional, price, note,
-        gear_id, picked, rejected_ids, not_needed";
-
     public async Task<List<Project>> GetAllAsync(IUnitOfWork unitOfWork)
     {
         List<Project> projects = (await unitOfWork.Connection.QueryAsync<Project>(
@@ -20,7 +16,7 @@ public class ProjectsRepository : IProjectsRepository
             transaction: unitOfWork.Transaction)).ToList();
 
         ILookup<Guid?, Need> needs = (await unitOfWork.Connection.QueryAsync<Need>(
-            $"SELECT {NeedColumns} FROM tracker.gear_needs WHERE project_id IS NOT NULL ORDER BY position",
+            $"SELECT {NeedRows.Columns} FROM tracker.gear_needs WHERE project_id IS NOT NULL ORDER BY position",
             transaction: unitOfWork.Transaction)).ToLookup(need => need.ProjectId);
 
         foreach (Project project in projects)
@@ -41,7 +37,7 @@ public class ProjectsRepository : IProjectsRepository
         if (project is not null)
         {
             project.Needs = (await unitOfWork.Connection.QueryAsync<Need>(
-                $"SELECT {NeedColumns} FROM tracker.gear_needs WHERE project_id = @id ORDER BY position",
+                $"SELECT {NeedRows.Columns} FROM tracker.gear_needs WHERE project_id = @id ORDER BY position",
                 new { id },
                 unitOfWork.Transaction)).ToList();
         }
@@ -80,32 +76,7 @@ public class ProjectsRepository : IProjectsRepository
             project,
             unitOfWork.Transaction);
 
-        await unitOfWork.Connection.ExecuteAsync(
-            "DELETE FROM tracker.gear_needs WHERE project_id = @Id AND id <> ALL (@Kept)",
-            new { project.Id, Kept = project.Needs.Select(need => need.Id).ToArray() },
-            unitOfWork.Transaction);
-
-        await unitOfWork.Connection.ExecuteAsync(
-            @"INSERT INTO tracker.gear_needs
-                  (id, project_id, position, kind, name, quantity, specs, why, optional, price, note,
-                   gear_id, picked, rejected_ids, not_needed)
-              VALUES
-                  (@Id, @ProjectId, @Position, @Kind, @Name, @Quantity, @Specs, @Why, @Optional, @Price, @Note,
-                   @GearId, @Picked, @RejectedIds, @NotNeeded)
-              ON CONFLICT (id) DO UPDATE
-              SET position = excluded.position,
-                  kind     = excluded.kind,
-                  name     = excluded.name,
-                  quantity = excluded.quantity,
-                  specs    = excluded.specs,
-                  why      = excluded.why,
-                  optional = excluded.optional,
-                  price    = excluded.price,
-                  note     = excluded.note,
-                  gear_id  = excluded.gear_id,
-                  picked   = excluded.picked",
-            project.Needs,
-            unitOfWork.Transaction);
+        await NeedRows.ReplaceAsync(project.Id, project.Needs, unitOfWork);
     }
 
     public async Task<bool> DeleteAsync(Guid id, IUnitOfWork unitOfWork)
@@ -121,7 +92,7 @@ public class ProjectsRepository : IProjectsRepository
     public async Task<Need?> GetNeedAsync(Guid id, IUnitOfWork unitOfWork)
     {
         return await unitOfWork.Connection.QueryFirstOrDefaultAsync<Need>(
-            $"SELECT {NeedColumns} FROM tracker.gear_needs WHERE id = @id",
+            $"SELECT {NeedRows.Columns} FROM tracker.gear_needs WHERE id = @id",
             new { id },
             unitOfWork.Transaction);
     }

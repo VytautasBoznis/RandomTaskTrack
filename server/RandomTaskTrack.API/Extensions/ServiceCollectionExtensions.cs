@@ -387,6 +387,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<DeletePlantHealthCheckRequest>, DeletePlantHealthCheckRequestValidator>();
         services.AddSingleton<IValidator<CheckInPlantRequest>, CheckInPlantRequestValidator>();
         services.AddSingleton<IValidator<FindPlantsRequest>, FindPlantsRequestValidator>();
+        services.AddSingleton<IValidator<AskPlantNeedsRequest>, AskPlantNeedsRequestValidator>();
 
         // Gear
         services.AddSingleton<IValidator<GetGearRequest>, GetGearRequestValidator>();
@@ -536,6 +537,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DeletePlantHealthCheckOperation>();
         services.AddScoped<CheckInPlantOperation>();
         services.AddScoped<FindPlantsOperation>();
+        services.AddScoped<AskPlantNeedsOperation>();
 
         // Gear
         services.AddScoped<GetGearOperation>();

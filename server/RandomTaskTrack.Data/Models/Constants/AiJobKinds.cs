@@ -7,6 +7,7 @@ public static class AiJobKinds
     public const string PlantLookup = "plant-lookup";
     public const string PlantPhoto = "plant-photo";
     public const string PlantDiagnosis = "plant-diagnosis";
+    public const string PlantNeeds = "plant-needs";
     public const string GearReading = "gear-reading";
     public const string ProjectNeeds = "project-needs";
     public const string LearningPlan = "learning-plan";

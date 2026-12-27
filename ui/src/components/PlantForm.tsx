@@ -9,6 +9,7 @@ import type { AiJob, Plant, PlantKind } from '../types';
 const KINDS: { id: PlantKind; label: string }[] = [
   { id: PlantKinds.Plant, label: 'A plant' },
   { id: PlantKinds.SeedPacket, label: 'A seed packet' },
+  { id: PlantKinds.Wanted, label: 'A plant I want' },
 ];
 
 /**
@@ -38,8 +39,8 @@ export default function PlantForm({
   const [latinName, setLatinName] = useState(plant?.latinName ?? label?.latinName ?? '');
   const [acquiredOn, setAcquiredOn] = useState(plant?.acquiredOn ?? '');
   const [notes, setNotes] = useState(plant?.notes ?? '');
-  // A packet that has come up starts with them on.
-  const [checkIns, setCheckIns] = useState(plant?.checkinsFrom != null || plant?.kind === PlantKinds.SeedPacket);
+  // A packet that has come up, or a wanted plant that is here, starts with them on.
+  const [checkIns, setCheckIns] = useState(plant?.checkinsFrom != null || plant?.kind !== PlantKinds.Plant);
   const [photo, setPhoto] = useState<CapturedPhoto | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
@@ -94,6 +95,10 @@ export default function PlantForm({
   }
 
   const seed = kind === PlantKinds.SeedPacket;
+  const wanted = kind === PlantKinds.Wanted;
+
+  // Care that is on the board is for a plant that is there.
+  const tended = plant !== null && plant.recurrences.length + plant.tasks.length > 0;
 
   return (
     <FormSheet
@@ -102,9 +107,9 @@ export default function PlantForm({
       onClose={onCancel}
     >
       {/* Editing offers this too: it is how a packet becomes a plant once it
-          has come up, keeping its photos and its tasks. */}
+          has come up, or a wanted one a plant, keeping its photos and its tasks. */}
       <div className="segments">
-        {KINDS.map((option) => (
+        {KINDS.filter((option) => option.id !== PlantKinds.Wanted || !tended).map((option) => (
           <button
             key={option.id}
             type="button"
@@ -124,12 +129,12 @@ export default function PlantForm({
             onChange={(e) => setName(e.target.value)}
             required
             maxLength={200}
-            placeholder={seed ? 'Tomatoes from the market' : 'The big one in the hall'}
+            placeholder={seed ? 'Tomatoes from the market' : wanted ? 'Prayer plant' : 'The big one in the hall'}
           />
         </label>
 
         <label>
-          Where it lives
+          {wanted ? 'Where it would live' : 'Where it lives'}
           <input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
@@ -174,7 +179,9 @@ export default function PlantForm({
             <small>
               {seed
                 ? "Point it at the front of the packet. The variety name is what's needed — the small print gets looked up."
-                : 'A clear shot of the leaves identifies it better than a description does.'}
+                : wanted
+                  ? 'One from the shop or of its label will do.'
+                  : 'A clear shot of the leaves identifies it better than a description does.'}
             </small>
           </label>
 
@@ -191,7 +198,9 @@ export default function PlantForm({
               placeholder={
                 seed
                   ? "Cherry tomatoes, says 'Sungold F1' on the front."
-                  : 'Big glossy split leaves, climbs, came from the market in a plastic pot.'
+                  : wanted
+                    ? 'Maranta leuconeura, the one with the red veins.'
+                    : 'Big glossy split leaves, climbs, came from the market in a plastic pot.'
               }
             />
             <small>
@@ -201,20 +210,22 @@ export default function PlantForm({
         </>
       )}
 
-      <div className="row">
-        <label>
-          Got it on
-          <input type="date" value={acquiredOn} onChange={(e) => setAcquiredOn(e.target.value)} />
-        </label>
-
-        {/* A new plant always starts with them on. */}
-        {plant && !seed && (
-          <label className="checkbox">
-            <input type="checkbox" checked={checkIns} onChange={(e) => setCheckIns(e.target.checked)} />
-            Daily check-in
+      {!wanted && (
+        <div className="row">
+          <label>
+            Got it on
+            <input type="date" value={acquiredOn} onChange={(e) => setAcquiredOn(e.target.value)} />
           </label>
-        )}
-      </div>
+
+          {/* A new plant always starts with them on. */}
+          {plant && !seed && (
+            <label className="checkbox">
+              <input type="checkbox" checked={checkIns} onChange={(e) => setCheckIns(e.target.checked)} />
+              Daily check-in
+            </label>
+          )}
+        </div>
+      )}
 
       <label>
         Your notes

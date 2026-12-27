@@ -443,6 +443,9 @@ export const updatePlant = async (id: string, edit: PlantEdit) =>
     })
   ).plant;
 
+/** "What am I missing?" The answers are corrected with correctNeed and fulfilNeed. */
+export const askPlantNeeds = async (id: string) => (await ask<{ plant: Plant }>(`/plants/${id}/needs`)).plant;
+
 /** Null description re-asks with the stored one — the retry after a failure. */
 export const researchPlant = async (id: string, description: string | null, usePhoto: boolean) =>
   (await ask<{ plant: Plant }>(`/plants/${id}/research`, { description, usePhoto })).plant;

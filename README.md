@@ -92,12 +92,13 @@ Jenkinsfile   build → push → deploy
 | POST | `/api/recipes/catalog/import` | starts the bulk load in the background |
 | GET | `/api/plants` | every plant, its photos, care schedule and pending tasks — one call |
 | GET | `/api/plants/find?id=&latinName=` | the plant a pot label is for: one, several to choose from, or none |
-| POST | `/api/plants` | add a plant or a seed packet, and start looking it up (*job*) from a photo and/or a description |
+| POST | `/api/plants` | add a plant, a seed packet or a wanted plant, and start looking it up (*job*) from a photo and/or a description |
 | PUT | `/api/plants/{id}` · DELETE `/api/plants/{id}` | delete takes the photos, schedules and pending tasks with it |
 | POST | `/api/plants/{id}/research` | *job* — ask again, with a better description and the newest photo |
 | POST | `/api/plants/{id}/photos` | add a photo, which is also a stage, and start the AI labelling it (*job*) |
 | POST | `/api/plants/photos/{id}/reading` | *job* — label a photo whose first read failed |
 | GET | `/api/plants/photos/{id}` · DELETE | the image bytes · remove a stage |
+| POST | `/api/plants/{id}/needs` | *job* — "what am I missing?"; the answers are corrected through `/api/projects/needs` |
 | POST | `/api/plants/{id}/schedule` | turn chosen care lines into recurrences |
 | POST | `/api/plants/{id}/sowing` | date a seed packet's plan from the day it gets sown |
 | POST | `/api/plants/{id}/checkin` | confirm today's check-in, with an optional note; refused while care is still due |
@@ -332,8 +333,13 @@ while the AI is thinking counts too. The AI is told the corrections as well, to
 plan around them, but nothing relies on it listening.
 
 Gear and needs go to the AI as `g1` and `n1` and are turned back afterwards; one
-that does not exist is no match. The table can belong to a plant instead of a
-project (`plant_id`), which nothing uses yet.
+that does not exist is no match.
+
+A need belongs to a project or to a plant, and is the same thing for both: one
+table, one merge, one set of routes for correcting it, one `NeedsList` in the UI.
+Only the question differs. `AiNeedsFinder` has a prompt for building something and
+one for keeping a plant, which goes by the plant's profile and the home conditions
+in Settings.
 
 **Plant health is a log, not a ticket.** One table, `plant_health_checks`, one
 row per entry: a comment, photos, a verdict, a diagnosis, in any combination.
@@ -361,6 +367,11 @@ tasks* (sow → germinate → pot on → harden off → plant out → first harv
 generated as day-offsets from whichever day it actually gets sown, while care is
 intervals. A repeating "sow" would be nonsense, and sowing a fortnight late
 should move the whole chain a fortnight.
+
+**So is a wanted plant**, with `kind = 3`. "I have it now" is the same UPDATE, and
+switches check-ins on. Until then there is no pot, so it has no check-in, health
+log, schedule or label. A pot label with an unknown ID can still lead to one of the
+same species, because that is most likely the plant that was just bought.
 
 The profile is stored as one jsonb blob rather than fifteen columns, for the
 reason `recipe_recipes.ingredients` is: the UI renders it, nothing queries it,

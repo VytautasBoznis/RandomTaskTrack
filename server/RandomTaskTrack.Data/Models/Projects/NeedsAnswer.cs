@@ -11,6 +11,6 @@ public class NeedsAnswer
     /// </summary>
     public List<Need> Needs { get; set; } = new();
 
-    /// <summary>Which model answered. Stored on the project for attribution.</summary>
+    /// <summary>Which model answered. Stored with the answer for attribution.</summary>
     public string Model { get; set; } = "";
 }

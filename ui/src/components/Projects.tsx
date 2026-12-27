@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { getGear, getProjects } from '../api';
 import { useApiError } from '../hooks';
-import { needsOf } from '../projects';
+import { needsProgress } from '../projects';
 import { href, navigate, redirect, useRoute } from '../routes';
 import Page from '../ui/Page';
 import Split, { Item } from '../ui/Split';
@@ -11,12 +11,6 @@ import ProjectForm from './ProjectForm';
 import type { GearItem, Need, Project } from '../types';
 
 const LIST = href('gear', 'projects');
-
-function progress(project: Project) {
-  const missing = needsOf(project).missing.length;
-
-  return project.askedAt === null ? 'No list yet' : missing === 0 ? 'Have it all' : `${missing} missing`;
-}
 
 export default function Projects({ onUnauthorized }: { onUnauthorized: () => void }) {
   const { error, setError, fail } = useApiError(onUnauthorized);
@@ -75,7 +69,7 @@ export default function Projects({ onUnauthorized }: { onUnauthorized: () => voi
               active={project === shown}
               title={project.title}
               sub={project.details}
-              trail={progress(project)}
+              trail={needsProgress(project.needs, project.askedAt)}
             />
           ))}
         >

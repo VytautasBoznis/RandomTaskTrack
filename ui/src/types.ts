@@ -308,9 +308,11 @@ export interface ProjectDraft {
   details: string;
 }
 
-/** One thing a project takes. You have it when there is a gearId. */
+/** One thing a project or a plant takes. You have it when there is a gearId. */
 export interface Need {
   id: string;
+  /** Null for one of a project's. */
+  plantId: string | null;
   kind: GearKind;
   name: string;
   quantity: string;
@@ -337,10 +339,10 @@ export interface Project extends ProjectDraft {
 
 // ── Plants ───────────────────────────────────────────────────────────────────
 
-/** PlantKind: 1 a plant you have, 2 a seed packet not sown yet. */
-export type PlantKind = 1 | 2;
+/** PlantKind: 1 a plant you have, 2 a seed packet not sown yet, 3 a plant you want. */
+export type PlantKind = 1 | 2 | 3;
 
-export const PlantKinds = { Plant: 1, SeedPacket: 2 } as const;
+export const PlantKinds = { Plant: 1, SeedPacket: 2, Wanted: 3 } as const;
 
 /** One line of the suggested care schedule, and what turns into a recurrence. */
 export interface PlantCareTask {
@@ -470,6 +472,7 @@ export type AiJobKind =
   | 'plant-lookup'
   | 'plant-photo'
   | 'plant-diagnosis'
+  | 'plant-needs'
   | 'gear-reading'
   | 'project-needs'
   | 'learning-plan'
@@ -523,6 +526,13 @@ export interface Plant {
   checkIns: PlantCheckIn[];
   /** The last month's finished care, newest first. */
   careLog: TaskListItem[];
+  /** What it takes to keep it. */
+  needs: Need[];
+  /** How well the home suits it. */
+  needsSummary: string;
+  /** Null until somebody has asked and the AI has answered. */
+  needsAskedAt: string | null;
+  needsModel: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -6,7 +6,7 @@ public class Plant
 {
     public Guid Id { get; set; }
 
-    /// <summary>A plant you have, or a seed packet you have not sown yet.</summary>
+    /// <summary>A plant you have, a seed packet you have not sown yet, or a plant you want.</summary>
     public PlantKind Kind { get; set; } = PlantKind.Plant;
 
     /// <summary>What the user calls it, not the species. "The big one in the hall".</summary>
@@ -34,6 +34,13 @@ public class Plant
 
     /// <summary>Which model answered, so an odd profile can be attributed.</summary>
     public string? ResearchModel { get; set; }
+
+    /// <summary>How well the home suits it, from the last time somebody asked what
+    /// it takes. The list is in gear_needs.</summary>
+    public string NeedsSummary { get; set; } = "";
+
+    public DateTime? NeedsAskedAt { get; set; }
+    public string? NeedsModel { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

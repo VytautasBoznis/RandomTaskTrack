@@ -1,8 +1,10 @@
 using Dapper;
+using RandomTaskTrack.Business.Repositories.Projects;
 using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Dtos.Tasks;
 using RandomTaskTrack.Data.Models.Enums;
 using RandomTaskTrack.Data.Models.Plants;
+using RandomTaskTrack.Data.Models.Projects;
 using RandomTaskTrack.Interfaces.Base;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
 
@@ -12,7 +14,8 @@ public class PlantsRepository : IPlantsRepository
 {
     private const string SelectColumns = @"
         id, kind, name, location, species, latin_name, acquired_on, checkins_from, notes, description,
-        profile::text AS profile, researched_at, research_model, created_at, updated_at";
+        profile::text AS profile, researched_at, research_model, needs_summary, needs_asked_at,
+        needs_model, created_at, updated_at";
 
     /// <summary>Everything but the bytes. See PlantPhotoDto for why.</summary>
     private const string SelectPhotoMeta = @"
@@ -301,6 +304,30 @@ public class PlantsRepository : IPlantsRepository
               WHERE p.checkins_from IS NOT NULL",
             new { today },
             unitOfWork.Transaction);
+    }
+
+    public async Task<List<Need>> GetNeedsAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<Need>(
+            $"SELECT {NeedRows.Columns} FROM tracker.gear_needs WHERE plant_id = ANY(@ids) ORDER BY position",
+            new { ids = plantIds.ToArray() },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task SaveNeedsAsync(Guid plantId, string summary, string model, List<Need> needs, IUnitOfWork unitOfWork)
+    {
+        await unitOfWork.Connection.ExecuteAsync(
+            @"UPDATE tracker.plant_plants
+              SET needs_summary  = @summary,
+                  needs_asked_at = now(),
+                  needs_model    = @model
+              WHERE id = @plantId",
+            new { plantId, summary, model },
+            unitOfWork.Transaction);
+
+        await NeedRows.ReplaceAsync(plantId, needs, unitOfWork);
     }
 
     public async Task<List<TaskListItemDto>> GetCareLogAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork)

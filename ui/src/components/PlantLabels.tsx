@@ -5,6 +5,7 @@ import { useApiError } from '../hooks';
 import { drawLabel } from '../labels';
 import { href, useRoute } from '../routes';
 import Page from '../ui/Page';
+import { PlantKinds } from '../types';
 import type { Plant } from '../types';
 
 /**
@@ -24,7 +25,11 @@ export default function PlantLabels({ onUnauthorized }: { onUnauthorized: () => 
         const used = settings.labelAddress ?? window.location.origin;
 
         setAddress(used);
-        setLabels(await Promise.all(plants.map(async (plant) => ({ plant, image: await drawLabel(plant, used) }))));
+
+        // A plant that is only wanted has no pot to stick one on.
+        const potted = plants.filter((plant) => plant.kind !== PlantKinds.Wanted);
+
+        setLabels(await Promise.all(potted.map(async (plant) => ({ plant, image: await drawLabel(plant, used) }))));
       })
       .catch(fail);
   }, [fail]);

@@ -1,6 +1,7 @@
 using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Dtos.Tasks;
 using RandomTaskTrack.Data.Models.Plants;
+using RandomTaskTrack.Data.Models.Projects;
 using RandomTaskTrack.Interfaces.Base;
 
 namespace RandomTaskTrack.Interfaces.Repositories.Plants;
@@ -76,6 +77,14 @@ public interface IPlantsRepository
 
     /// <summary>The last month's finished care for the given plants, newest first.</summary>
     Task<List<TaskListItemDto>> GetCareLogAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork);
+
+    // ── What it takes to keep one ────────────────────────────────────────────
+
+    /// <summary>In the order the AI listed them.</summary>
+    Task<List<Need>> GetNeedsAsync(IEnumerable<Guid> plantIds, IUnitOfWork unitOfWork);
+
+    /// <summary>What the AI answered: the summary, and exactly these needs.</summary>
+    Task SaveNeedsAsync(Guid plantId, string summary, string model, List<Need> needs, IUnitOfWork unitOfWork);
 
     // ── The task-engine side, joined on data->>'plantId' ─────────────────────
 

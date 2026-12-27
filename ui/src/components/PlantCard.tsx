@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Camera, ListChecks, Pencil, QrCode, Search, Stethoscope, Trash2 } from 'lucide-react';
+import { Camera, Check, ListChecks, PackageSearch, Pencil, QrCode, Search, Stethoscope, Trash2 } from 'lucide-react';
 import {
   addPlantPhoto,
+  askPlantNeeds,
   completeTask,
   createPlantSchedule,
   createSowingPlan,
@@ -11,6 +12,7 @@ import {
   jobResult,
   readPlantPhoto,
   researchPlant,
+  updatePlant,
 } from '../api';
 import { shortDate, todayIso } from '../format';
 import { useBusy, useRunningJob } from '../hooks';
@@ -19,6 +21,7 @@ import { href } from '../routes';
 import { careTitleOf } from '../tasks';
 import { confirmFirst } from '../ui/confirm';
 import { FormSheet } from '../ui/Sheet';
+import NeedsList from './NeedsList';
 import PlantCheckIn, { CheckInHistory, dueNow, needsCheckIn } from './PlantCheckIn';
 import PlantHealth, { HealthBadge, healthOf, type HealthEntry } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
@@ -26,7 +29,7 @@ import PlantTraits from './PlantTraits';
 import ScanButton from './ScanButton';
 import TaskRow from './TaskRow';
 import { PlantKinds } from '../types';
-import type { Plant, PlantProfile, TaskItemStatus, TaskListItem } from '../types';
+import type { GearItem, Need, Plant, PlantProfile, TaskItemStatus, TaskListItem } from '../types';
 
 const CARE_FIELDS: { label: string; key: keyof PlantProfile }[] = [
   { label: 'Water', key: 'water' },
@@ -41,8 +44,11 @@ const CARE_FIELDS: { label: string; key: keyof PlantProfile }[] = [
 export default function PlantCard({
   plant,
   left,
+  gear,
   onChanged,
+  onNeedChanged,
   onReload,
+  onGearAdded,
   onDeleted,
   onEdit,
   fail,
@@ -50,15 +56,20 @@ export default function PlantCard({
   plant: Plant;
   /** How many plants still want checking in today. */
   left: number;
+  gear: GearItem[];
   /** The write returned the whole plant, so the card can swap itself out. */
   onChanged: (plant: Plant) => void;
+  onNeedChanged: (need: Need) => void;
   /** For writes whose blast radius is wider than this card. */
   onReload: () => Promise<void>;
+  onGearAdded: () => Promise<void>;
   onDeleted: () => Promise<void>;
   onEdit: () => void;
   fail: (e: unknown) => void;
 }) {
   const { busy, run } = useBusy(fail);
+  // Apart, because the plant can be watered while the AI is still thinking.
+  const { busy: listing, run: runList } = useBusy(fail);
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState<HealthEntry | null>(null);
   const [description, setDescription] = useState(plant.description);
@@ -76,8 +87,13 @@ export default function PlantCard({
     ({ plant: saved }) => onChanged(saved),
   );
 
+  useRunningJob<{ plant: Plant }>({ 'plant-needs': 'needs' }, (id) => id === plant.id, runList, ({ plant: saved }) =>
+    onChanged(saved),
+  );
+
   const profile = plant.profile;
   const seed = plant.kind === PlantKinds.SeedPacket;
+  const wanted = plant.kind === PlantKinds.Wanted;
   const sowing = seed ? (profile?.sowing ?? null) : null;
 
   // With check-ins on, what is due sits with the button that waits for it.
@@ -104,6 +120,14 @@ export default function PlantCard({
       onChanged(await researchPlant(plant.id, description.trim() === '' ? null : description.trim(), true)),
     );
   }
+
+  // Everything else about it stays, so there is nothing to fill in.
+  const gotIt = () =>
+    run('got', async () =>
+      onChanged(
+        await updatePlant(plant.id, { kind: PlantKinds.Plant, acquiredOn: plant.acquiredOn ?? todayIso() }),
+      ),
+    );
 
   const addPhoto = (file: File | undefined) => {
     if (file === undefined) {
@@ -217,12 +241,55 @@ export default function PlantCard({
       ]
     : [];
 
+  const needs = (
+    <>
+      <section className="block">
+        <header>
+          <h3>What it takes</h3>
+          <button
+            type="button"
+            className="ghost"
+            disabled={listing !== null || busy === 'look'}
+            onClick={() => runList('needs', async () => onChanged(await askPlantNeeds(plant.id)))}
+          >
+            <PackageSearch />
+            {listing ? 'Working out what it takes…' : plant.needsAskedAt === null ? 'What am I missing?' : 'Ask again'}
+          </button>
+        </header>
+
+        {plant.needsAskedAt === null ? (
+          <p className="empty">
+            {busy === 'look'
+              ? 'Ask once it is looked up.'
+              : 'Not asked yet. You get a list of what it takes to keep it, checked against your gear.'}
+          </p>
+        ) : (
+          <p>{plant.needsSummary}</p>
+        )}
+      </section>
+
+      {plant.needsAskedAt !== null && (
+        <NeedsList
+          needs={plant.needs}
+          askedAt={plant.needsAskedAt}
+          model={plant.needsModel}
+          usedFor={plant.name}
+          gear={gear}
+          onNeedChanged={onNeedChanged}
+          onGearAdded={onGearAdded}
+          fail={fail}
+        />
+      )}
+    </>
+  );
+
   return (
     <article className="detail">
       <header className="detail-head">
         <h2>
           {plant.name}
           {seed && <span className="badge">Seed packet</span>}
+          {wanted && <span className="badge">Wanted</span>}
           <HealthBadge status={healthOf(plant)} />
         </h2>
 
@@ -233,18 +300,26 @@ export default function PlantCard({
         </p>
 
         <div className="actions">
-          <button type="button" disabled={busy !== null} onClick={() => setChecking('diagnose')}>
-            <Stethoscope /> {busy === 'diagnose' ? 'Working out what is wrong…' : 'Health check'}
-          </button>
+          {wanted ? (
+            <button type="button" disabled={busy !== null} onClick={gotIt}>
+              <Check /> {busy === 'got' ? 'Saving…' : 'I have it now'}
+            </button>
+          ) : (
+            <button type="button" disabled={busy !== null} onClick={() => setChecking('diagnose')}>
+              <Stethoscope /> {busy === 'diagnose' ? 'Working out what is wrong…' : 'Health check'}
+            </button>
+          )}
           <button type="button" className="ghost" disabled={busy !== null} onClick={() => setAsking(true)}>
             <Search /> {busy === 'look' ? 'Looking it up…' : profile ? 'Look it up again' : 'Look it up'}
           </button>
           <button type="button" className="ghost" onClick={onEdit}>
             <Pencil /> Edit
           </button>
-          <a className="button ghost" href={href('plants', 'labels', plant.id)}>
-            <QrCode /> Label
-          </a>
+          {!wanted && (
+            <a className="button ghost" href={href('plants', 'labels', plant.id)}>
+              <QrCode /> Label
+            </a>
+          )}
           <button type="button" className="danger" disabled={busy !== null} onClick={remove}>
             <Trash2 /> Delete
           </button>
@@ -261,6 +336,8 @@ export default function PlantCard({
       )}
 
       <PlantTraits plant={plant} />
+
+      {wanted && needs}
 
       {/* What to do about it comes before what to know about it: this gets
           opened with a watering can in hand. */}
@@ -288,29 +365,33 @@ export default function PlantCard({
         </section>
       )}
 
-      <section className="block">
-        <h3>{checkIns ? 'Coming up' : 'To do'}</h3>
+      {!wanted && (
+        <>
+          <section className="block">
+            <h3>{checkIns ? 'Coming up' : 'To do'}</h3>
 
-        {toDo.length === 0 ? (
-          <p className="empty">Nothing on the board.</p>
-        ) : (
-          <ul className="tasks">
-            {toDo.map((task) => (
-              <TaskRow key={task.id} task={task} today={todayIso()} busy={busy !== null} dated onComplete={complete} />
-            ))}
-          </ul>
-        )}
-      </section>
+            {toDo.length === 0 ? (
+              <p className="empty">Nothing on the board.</p>
+            ) : (
+              <ul className="tasks">
+                {toDo.map((task) => (
+                  <TaskRow key={task.id} task={task} today={todayIso()} busy={busy !== null} dated onComplete={complete} />
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <PlantHealth
-        plant={plant}
-        adding={checking}
-        onAdding={setChecking}
-        busy={busy}
-        run={run}
-        onChanged={onChanged}
-        onReload={onReload}
-      />
+          <PlantHealth
+            plant={plant}
+            adding={checking}
+            onAdding={setChecking}
+            busy={busy}
+            run={run}
+            onChanged={onChanged}
+            onReload={onReload}
+          />
+        </>
+      )}
 
       <section className="block">
         <header>
@@ -470,65 +551,71 @@ export default function PlantCard({
         </section>
       )}
 
-      <section className="block">
-        <h3>Schedule</h3>
+      {!wanted && (
+        <>
+          <section className="block">
+            <h3>Schedule</h3>
 
-        {plant.recurrences.length === 0 ? (
-          <p className="empty">Nothing scheduled.</p>
-        ) : (
-          <ul className="rows">
-            {plant.recurrences.map((recurrence) => (
-              <li key={recurrence.id} className={recurrence.isActive ? undefined : 'paused'}>
-                <span className="grow">
-                  {recurrence.title}
-                  {/* This only ever makes interval schedules, but Recurring can
-                      turn one into a day-of-week rule after the fact. */}
-                  <small>
-                    {!recurrence.isActive && 'Paused. '}
-                    {recurrence.intervalDays === null ? 'Custom schedule' : `Every ${recurrence.intervalDays} days`}
-                  </small>
-                </span>
-                <button
-                  type="button"
-                  className="ghost"
-                  disabled={busy !== null}
-                  onClick={() => removeSchedule(recurrence.id, recurrence.title)}
-                >
-                  Stop
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {suggested.length > 0 && (
-          <div className="offer">
-            <p>Suggested. Nothing is scheduled until you say so.</p>
-
-            <ul className="rows">
-              {suggested.map((care) => (
-                <li key={care.title}>
-                  <label className="checkbox">
-                    <input type="checkbox" checked={chosen.includes(care.title)} onChange={() => toggle(care.title)} />
+            {plant.recurrences.length === 0 ? (
+              <p className="empty">Nothing scheduled.</p>
+            ) : (
+              <ul className="rows">
+                {plant.recurrences.map((recurrence) => (
+                  <li key={recurrence.id} className={recurrence.isActive ? undefined : 'paused'}>
                     <span className="grow">
-                      {care.title}
-                      {care.notes && <small>{care.notes}</small>}
+                      {recurrence.title}
+                      {/* This only ever makes interval schedules, but Recurring can
+                          turn one into a day-of-week rule after the fact. */}
+                      <small>
+                        {!recurrence.isActive && 'Paused. '}
+                        {recurrence.intervalDays === null ? 'Custom schedule' : `Every ${recurrence.intervalDays} days`}
+                      </small>
                     </span>
-                  </label>
-                  <span className="muted">Every {care.intervalDays} days</span>
-                </li>
-              ))}
-            </ul>
+                    <button
+                      type="button"
+                      className="ghost"
+                      disabled={busy !== null}
+                      onClick={() => removeSchedule(recurrence.id, recurrence.title)}
+                    >
+                      Stop
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
 
-            <div className="actions">
-              <button type="button" disabled={busy !== null || chosen.length === 0} onClick={addSchedule}>
-                {busy === 'schedule' ? 'Adding…' : 'Add to schedule'}
-              </button>
-              <span className="muted">The next one counts from when you actually do it.</span>
-            </div>
-          </div>
-        )}
-      </section>
+            {suggested.length > 0 && (
+              <div className="offer">
+                <p>Suggested. Nothing is scheduled until you say so.</p>
+
+                <ul className="rows">
+                  {suggested.map((care) => (
+                    <li key={care.title}>
+                      <label className="checkbox">
+                        <input type="checkbox" checked={chosen.includes(care.title)} onChange={() => toggle(care.title)} />
+                        <span className="grow">
+                          {care.title}
+                          {care.notes && <small>{care.notes}</small>}
+                        </span>
+                      </label>
+                      <span className="muted">Every {care.intervalDays} days</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="actions">
+                  <button type="button" disabled={busy !== null || chosen.length === 0} onClick={addSchedule}>
+                    {busy === 'schedule' ? 'Adding…' : 'Add to schedule'}
+                  </button>
+                  <span className="muted">The next one counts from when you actually do it.</span>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {needs}
+        </>
+      )}
 
       {asking && (
         <FormSheet

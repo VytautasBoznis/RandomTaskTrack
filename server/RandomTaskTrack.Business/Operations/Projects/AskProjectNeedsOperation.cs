@@ -48,7 +48,7 @@ public class AskProjectNeedsOperation : BaseOperation<AskProjectNeedsRequest, As
 
     protected override async Task<AskProjectNeedsResponse> Execute(AskProjectNeedsRequest request, IUnitOfWork unitOfWork)
     {
-        NeedsAnswer answer = await _finder.FindAsync(
+        NeedsAnswer answer = await _finder.FindForProjectAsync(
             await GetAsync(request.Id, unitOfWork),
             await _gearRepository.GetAllAsync(unitOfWork),
             (await _settingsRepository.GetAsync(unitOfWork)).HomeConditions,
@@ -63,7 +63,8 @@ public class AskProjectNeedsOperation : BaseOperation<AskProjectNeedsRequest, As
         project.Summary = answer.Summary;
         project.AskedAt = DateTime.UtcNow;
         project.AskModel = answer.Model;
-        project.Needs = NeedsList.Merge(project.Id, project.Needs, answer.Needs, gear.Select(item => item.Id).ToHashSet());
+        project.Needs = NeedsList.Merge(project.Needs, answer.Needs, gear.Select(item => item.Id).ToHashSet());
+        project.Needs.ForEach(need => need.ProjectId = project.Id);
 
         await _projectsRepository.SaveAnswerAsync(project, unitOfWork);
         await unitOfWork.CommitAsync();

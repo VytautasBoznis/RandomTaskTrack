@@ -8,7 +8,8 @@ public class CreatePlantRequest : AuthenticatedRequest
     /// <summary>What the user calls it.</summary>
     public string Name { get; set; } = "";
 
-    /// <summary>Defaults to a plant. Send SeedPacket for something not sown yet.</summary>
+    /// <summary>Defaults to a plant. Send SeedPacket for something not sown yet,
+    /// Wanted for something not bought yet.</summary>
     public PlantKind Kind { get; set; } = PlantKind.Plant;
 
     public string? Location { get; set; }

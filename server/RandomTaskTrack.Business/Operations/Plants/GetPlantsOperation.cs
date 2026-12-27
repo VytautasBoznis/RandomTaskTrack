@@ -5,6 +5,7 @@ using RandomTaskTrack.Business.Plants;
 using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Dtos.Tasks;
 using RandomTaskTrack.Data.Models.Plants;
+using RandomTaskTrack.Data.Models.Projects;
 using RandomTaskTrack.Data.Request.Plants;
 using RandomTaskTrack.Data.Response.Plants;
 using RandomTaskTrack.Interfaces.Base;
@@ -48,6 +49,7 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
         List<PlantHealthCheck> healthChecks = await _plantsRepository.GetHealthChecksAsync(ids, unitOfWork);
         List<PlantCheckIn> checkIns = await _plantsRepository.GetCheckInsAsync(ids, unitOfWork);
         List<TaskListItemDto> careLog = await _plantsRepository.GetCareLogAsync(ids, unitOfWork);
+        List<Need> needs = await _plantsRepository.GetNeedsAsync(ids, unitOfWork);
 
         var tasksByPlant = Group(tasks, task => PlantMapper.PlantIdOf(task.Data));
         var recurrencesByPlant = Group(recurrences, recurrence => PlantMapper.PlantIdOf(recurrence.Data));
@@ -55,6 +57,7 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
         var healthChecksByPlant = Group(healthChecks, check => check.PlantId);
         var checkInsByPlant = Group(checkIns, checkIn => checkIn.PlantId);
         var careLogByPlant = Group(careLog, task => PlantMapper.PlantIdOf(task.Data));
+        var needsByPlant = Group(needs, need => need.PlantId);
 
         return new GetPlantsResponse
         {
@@ -66,7 +69,8 @@ public class GetPlantsOperation : BaseOperation<GetPlantsRequest, GetPlantsRespo
                     photosByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantPhotoDto>(),
                     healthChecksByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantHealthCheck>(),
                     checkInsByPlant.GetValueOrDefault(plant.Id) ?? new List<PlantCheckIn>(),
-                    careLogByPlant.GetValueOrDefault(plant.Id) ?? new List<TaskListItemDto>()))
+                    careLogByPlant.GetValueOrDefault(plant.Id) ?? new List<TaskListItemDto>(),
+                    needsByPlant.GetValueOrDefault(plant.Id) ?? new List<Need>()))
                 .ToList()
         };
     }

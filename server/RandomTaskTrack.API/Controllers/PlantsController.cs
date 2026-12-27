@@ -131,6 +131,18 @@ public class PlantsController : BaseController
         return Ok(await _operationFactory.Get<DeletePlantPhotoOperation>().Run(request));
     }
 
+    /// <summary>
+    /// "What am I missing?", or asks it again. What the owner said about the needs
+    /// stays, and is said through ProjectsController: a need is the same thing there.
+    /// </summary>
+    [HttpPost("{id:guid}/needs")]
+    public async Task<IActionResult> AskNeeds(Guid id)
+    {
+        var request = new AskPlantNeedsRequest { Id = id, SessionUserData = GetSessionModelFromJwt() };
+
+        return await StartAsync(AiJobKinds.PlantNeeds, id, operations => operations.Get<AskPlantNeedsOperation>().Run(request));
+    }
+
     /// <summary>Dates a seed packet's plan from the day it actually gets sown.</summary>
     [HttpPost("{id:guid}/sowing")]
     public async Task<IActionResult> Sowing(Guid id, CreateSowingPlanRequest request)

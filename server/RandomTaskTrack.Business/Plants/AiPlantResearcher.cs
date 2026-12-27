@@ -349,9 +349,12 @@ public class AiPlantResearcher : IPlantResearcher
     {
         var builder = new StringBuilder();
 
-        builder.AppendLine(question.Kind == PlantKind.SeedPacket
-            ? "This is a seed packet I have not sown yet."
-            : "This is a plant I have.");
+        builder.AppendLine(question.Kind switch
+        {
+            PlantKind.SeedPacket => "This is a seed packet I have not sown yet.",
+            PlantKind.Wanted => "This is a plant I want to get. I do not have it yet.",
+            _ => "This is a plant I have."
+        });
 
         builder.AppendLine($"I call it: {question.Name}");
 
@@ -359,7 +362,7 @@ public class AiPlantResearcher : IPlantResearcher
 
         if (!string.IsNullOrWhiteSpace(question.Location))
         {
-            builder.AppendLine($"Where it lives: {question.Location}");
+            builder.AppendLine($"{(question.Kind == PlantKind.Wanted ? "Where it would live" : "Where it lives")}: {question.Location}");
         }
 
         // Falls back to the name when there is nothing else — for "Monstera" in

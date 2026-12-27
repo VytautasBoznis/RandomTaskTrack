@@ -6,7 +6,11 @@ namespace RandomTaskTrack.Data.Models.Projects;
 public class Need
 {
     public Guid Id { get; set; }
+
+    /// <summary>It is for a project or for a plant, never both.</summary>
     public Guid? ProjectId { get; set; }
+
+    public Guid? PlantId { get; set; }
     public int Position { get; set; }
 
     public GearKind Kind { get; set; }

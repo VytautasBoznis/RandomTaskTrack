@@ -2,11 +2,13 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using RandomTaskTrack.Business.Plants;
+using RandomTaskTrack.Data.Dtos.Plants;
 using RandomTaskTrack.Data.Models.Ai;
 using RandomTaskTrack.Data.Models.Constants;
 using RandomTaskTrack.Data.Models.Enums;
 using RandomTaskTrack.Data.Models.Exceptions;
 using RandomTaskTrack.Data.Models.Gear;
+using RandomTaskTrack.Data.Models.Plants;
 using RandomTaskTrack.Data.Models.Projects;
 using RandomTaskTrack.Interfaces.Ai;
 using RandomTaskTrack.Interfaces.Projects;
@@ -28,15 +30,11 @@ public class AiNeedsFinder : INeedsFinder
     private const int MaxNeeds = 40;
     private const decimal MaxPrice = 100_000;
 
-    private const string Prompt = """
-        Someone wants to build or set something up at home. You work out what it takes, and which of that they already have.
-
-        You are given what they want, a list of the gear they own, and the list of needs from last time if there is one. Pick one sensible way of doing it for a home, the simplest that does the job, and list what that way takes.
-
+    private const string SharedRules = """
         Reply with a single JSON object and nothing else. No prose before or after it, no code fences. Use these keys exactly:
 
         {
-          "summary": "How you would build it, in two to four sentences. Say what you assumed.",
+          "summary": "Two to four sentences.",
           "needs": [
             {
               "id": "n3",
@@ -80,6 +78,35 @@ public class AiNeedsFinder : INeedsFinder
         Everything is in English, in short sentences. This is read on a wall tablet, standing up. Metric units.
         """;
 
+    private const string ProjectPrompt = $$"""
+        Someone wants to build or set something up at home. You work out what it takes, and which of that they already have.
+
+        You are given what they want, a list of the gear they own, and the list of needs from last time if there is one. Pick one sensible way of doing it for a home, the simplest that does the job, and list what that way takes.
+
+        `summary` is how you would build it. Say what you assumed.
+
+        {{SharedRules}}
+        """;
+
+    private const string PlantPrompt = $$"""
+        Someone keeps a plant at home, or wants to. You work out what it takes to keep it well there, and which of that they already have.
+
+        You are given the plant and what is known about its care, what it is like at home, a list of the gear they own, and the list of needs from last time if there is one.
+
+        `summary` is how well their home suits this plant: what fits already, what does not, and what you assumed.
+
+        Rules for a plant:
+
+        - List what this plant takes: what it grows in, what it is fed, what it climbs, and whatever closes a gap between what it wants and what it is like at home, such as a grow light or a humidifier. List nothing for a condition the home meets already. When you were not told what it is like at home, say so in `summary`, and make such equipment optional.
+        - Do not list the plant itself, its seeds, or remedies for pests and problems it might get one day.
+        - For a plant they want, list what it takes from the day it comes home.
+        - For a plant they have, it is in a pot with soil already. List a new pot or fresh soil as optional, unless what you are told says it needs repotting now.
+        - For a seed packet, list what it takes to sow it and raise it.
+        - What it takes belongs on the list when they have it too, matched. So the list is never empty: it has at least the soil and the feed.
+
+        {{SharedRules}}
+        """;
+
     private readonly IAiProvider _provider;
     private readonly ILogger<AiNeedsFinder> _logger;
 
@@ -89,8 +116,24 @@ public class AiNeedsFinder : INeedsFinder
         _logger = logger;
     }
 
-    public async Task<NeedsAnswer> FindAsync(
+    public Task<NeedsAnswer> FindForProjectAsync(
         Project project,
+        List<GearItem> gear,
+        string homeConditions,
+        CancellationToken cancellationToken) =>
+        FindAsync(ProjectPrompt, Describe(project), project.Needs, gear, homeConditions, cancellationToken);
+
+    public Task<NeedsAnswer> FindForPlantAsync(
+        PlantDto plant,
+        List<GearItem> gear,
+        string homeConditions,
+        CancellationToken cancellationToken) =>
+        FindAsync(PlantPrompt, Describe(plant), plant.Needs, gear, homeConditions, cancellationToken);
+
+    private async Task<NeedsAnswer> FindAsync(
+        string prompt,
+        string what,
+        List<Need> current,
         List<GearItem> gear,
         string homeConditions,
         CancellationToken cancellationToken)
@@ -101,10 +144,10 @@ public class AiNeedsFinder : INeedsFinder
         AiResponse response = await _provider.CompleteAsync(
             new AiRequest
             {
-                SystemPrompt = Prompt,
+                SystemPrompt = prompt,
                 MaxTokens = MaxTokens,
                 AllowWebSearch = true,
-                Messages = [AiMessage.FromUser(Describe(project, named, homeConditions))]
+                Messages = [AiMessage.FromUser(Describe(what, current, named, homeConditions))]
             },
             cancellationToken);
 
@@ -116,7 +159,7 @@ public class AiNeedsFinder : INeedsFinder
                 response.StopReason == AiStopReason.Refusal
                     ? "The AI declined to answer that."
                     : "The answer ran past the length it is allowed.",
-                ExceptionCodes.PROJECT_NEEDS_FAILED);
+                ExceptionCodes.NEEDS_FAILED);
         }
 
         Answer answer = Parse(response.Content);
@@ -124,7 +167,7 @@ public class AiNeedsFinder : INeedsFinder
         List<Need> needs = (answer.Needs ?? [])
             .Where(line => !string.IsNullOrWhiteSpace(line.Name))
             .Take(MaxNeeds)
-            .Select(line => ToNeed(line, project.Needs, named))
+            .Select(line => ToNeed(line, current, named))
             .ToList();
 
         // An empty list would wipe the one there is.
@@ -136,16 +179,49 @@ public class AiNeedsFinder : INeedsFinder
         return new NeedsAnswer { Summary = Tidy(answer.Summary, 2000), Needs = needs, Model = response.Model };
     }
 
-    private static string Describe(Project project, List<GearItem> gear, string homeConditions)
+    private static string Describe(Project project) => Lines(
+        ("I want to build", project.Title),
+        ("Details", project.Details));
+
+    private static string Describe(PlantDto plant)
+    {
+        PlantProfile? profile = plant.Profile;
+
+        string names = string.Join(", ", new[] { plant.Name, plant.Species, plant.LatinName }
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+
+        return Lines(
+            (plant.Kind switch
+            {
+                PlantKind.Wanted => "A plant I want to get and do not have yet",
+                PlantKind.SeedPacket => "A seed packet I have not sown yet",
+                _ => "A plant I have"
+            }, names),
+            (plant.Kind == PlantKind.Wanted ? "Where it would live" : "Where it lives", plant.Location),
+            ("What I know about it", plant.Description),
+            ("My notes on it", plant.Notes),
+            ("What it is", profile?.Summary),
+            ("Light", profile?.Light),
+            ("Water", profile?.Water),
+            ("Humidity", profile?.Humidity),
+            ("Temperature", profile?.Temperature),
+            ("Soil", profile?.Soil),
+            ("Feeding", profile?.Feeding),
+            ("Repotting", profile?.Repotting),
+            ("Sowing", profile?.Sowing?.Method),
+            ("About the sowing", profile?.Sowing?.Notes));
+    }
+
+    /// <summary>One line per fact there is.</summary>
+    private static string Lines(params (string Label, string? Text)[] facts) =>
+        string.Join('\n', facts.Where(fact => !string.IsNullOrWhiteSpace(fact.Text)).Select(fact => $"{fact.Label}: {fact.Text}"));
+
+    private static string Describe(string what, List<Need> needs, List<GearItem> gear, string homeConditions)
     {
         var builder = new StringBuilder();
 
-        builder.AppendLine($"I want to build: {project.Title}");
-
-        if (project.Details != "")
-        {
-            builder.AppendLine($"Details: {project.Details}");
-        }
+        builder.AppendLine(what);
 
         if (homeConditions != "")
         {
@@ -159,14 +235,14 @@ public class AiNeedsFinder : INeedsFinder
             builder.AppendLine($"- g{i + 1}: {Describe(gear[i])}");
         }
 
-        if (project.Needs.Count > 0)
+        if (needs.Count > 0)
         {
             builder.AppendLine().AppendLine("The list from last time:");
         }
 
-        for (int i = 0; i < project.Needs.Count; i++)
+        for (int i = 0; i < needs.Count; i++)
         {
-            builder.AppendLine($"- n{i + 1}: {Describe(project.Needs[i], gear)}");
+            builder.AppendLine($"- n{i + 1}: {Describe(needs[i], gear)}");
         }
 
         return builder.ToString();
@@ -256,7 +332,7 @@ public class AiNeedsFinder : INeedsFinder
         }
         catch (JsonException ex)
         {
-            _logger.LogWarning(ex, "The needs of a project came back in another shape");
+            _logger.LogWarning(ex, "The needs came back in another shape");
 
             throw Unreadable();
         }
@@ -264,7 +340,7 @@ public class AiNeedsFinder : INeedsFinder
 
     private static AiProviderException Unreadable() => new(
         "The answer came back in a shape this app could not read.",
-        ExceptionCodes.PROJECT_NEEDS_FAILED,
+        ExceptionCodes.NEEDS_FAILED,
         "Try again — the same question usually works on a second ask.");
 
     private static string Tidy(string? text, int max)
