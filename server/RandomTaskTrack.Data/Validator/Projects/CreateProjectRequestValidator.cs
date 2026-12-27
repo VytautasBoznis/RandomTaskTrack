@@ -1,0 +1,13 @@
+using FluentValidation;
+using RandomTaskTrack.Data.Request.Projects;
+
+namespace RandomTaskTrack.Data.Validator.Projects;
+
+public class CreateProjectRequestValidator : AbstractValidator<CreateProjectRequest>
+{
+    public CreateProjectRequestValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Details).MaximumLength(4000);
+    }
+}

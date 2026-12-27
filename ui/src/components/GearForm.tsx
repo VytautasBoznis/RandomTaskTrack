@@ -1,37 +1,41 @@
 import { useState } from 'react';
-import { createGear, updateGearItem } from '../api';
 import { GEAR_KINDS, GEAR_UNITS } from '../gear';
 import { toDraft, type CapturedPhoto } from '../photo';
 import { FormSheet } from '../ui/Sheet';
 import { PHOTO_HINT } from './GearCard';
 import PhotoPicker from './PhotoPicker';
 import { GearKinds } from '../types';
-import type { GearDraft, GearItem, GearKind, GearUnit } from '../types';
+import type { GearDraft, GearItem, GearKind, GearUnit, PhotoDraft } from '../types';
 
 const toNumber = (text: string) => (text === '' ? null : Number(text));
 
 export default function GearForm({
   item,
-  onSaved,
+  suggested,
+  onSave,
   onCancel,
 }: {
   item: GearItem | null;
-  onSaved: (saved: GearItem) => void;
+  /** What a new one starts out as. */
+  suggested?: GearDraft;
+  onSave: (draft: GearDraft, photos: PhotoDraft[]) => Promise<void>;
   onCancel: () => void;
 }) {
+  const start = item ?? suggested;
+
   const [draft, setDraft] = useState({
-    kind: item?.kind ?? (GearKinds.Tool as GearKind),
-    name: item?.name ?? '',
-    quantity: item?.quantity ?? '',
-    location: item?.location ?? '',
-    specs: item?.specs ?? '',
-    usedFor: item?.usedFor ?? '',
+    kind: start?.kind ?? (GearKinds.Tool as GearKind),
+    name: start?.name ?? '',
+    quantity: start?.quantity ?? '',
+    location: start?.location ?? '',
+    specs: start?.specs ?? '',
+    usedFor: start?.usedFor ?? '',
   });
 
   // As typed, because a number field is empty halfway through a number.
-  const [amount, setAmount] = useState(item?.amount?.toString() ?? '');
-  const [lowAt, setLowAt] = useState(item?.lowAt?.toString() ?? '');
-  const [unit, setUnit] = useState<GearUnit>(item?.unit ?? 'ml');
+  const [amount, setAmount] = useState(start?.amount?.toString() ?? '');
+  const [lowAt, setLowAt] = useState(start?.lowAt?.toString() ?? '');
+  const [unit, setUnit] = useState<GearUnit>(start?.unit ?? 'ml');
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
 
   const set = (change: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...change }));
@@ -48,12 +52,12 @@ export default function GearForm({
       lowAt: left === null ? null : toNumber(lowAt),
     };
 
-    onSaved(item ? await updateGearItem(item.id, whole) : (await createGear([whole], photos.map(toDraft)))[0]);
+    await onSave(whole, photos.map(toDraft));
   }
 
   return (
     <FormSheet title={item ? 'Edit item' : 'Add item'} onSubmit={submit} onClose={onCancel}>
-      {!item && (
+      {start === undefined && (
         <>
           <PhotoPicker photos={photos} onChange={setPhotos} hint={PHOTO_HINT} />
           {readable && (

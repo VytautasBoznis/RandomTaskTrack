@@ -74,7 +74,7 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
             maxLength={1000}
             placeholder="19–22 °C, 35% humidity in winter"
           />
-          <small>Kept for working out which plants would do well here. Nothing reads it yet.</small>
+          <small>The AI takes this into account when it works out what a project needs.</small>
         </label>
 
         <div className="actions">

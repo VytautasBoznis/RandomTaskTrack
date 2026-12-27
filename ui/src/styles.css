@@ -761,6 +761,25 @@ progress::-moz-progress-bar {
   margin: 4px 0;
 }
 
+/* Three buttons to a line, which go under the text where both do not fit. */
+.needs > li {
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+
+.needs > li > .grow {
+  flex-basis: 300px;
+}
+
+.needs .row-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.needs .badge {
+  margin-left: 8px;
+}
+
 .paused > .grow,
 .paused > .amount {
   opacity: 0.55;

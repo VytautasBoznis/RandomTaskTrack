@@ -17,6 +17,10 @@ public static class ExceptionCodes
     public const string GEAR_NOT_FOUND = "GEAR_NOT_FOUND";
     public const string GEAR_READING_FAILED = "GEAR_READING_FAILED";
 
+    public const string PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND";
+    public const string PROJECT_NEEDS_FAILED = "PROJECT_NEEDS_FAILED";
+    public const string NEED_NOT_FOUND = "NEED_NOT_FOUND";
+
     public const string RECIPE_NOT_FOUND = "RECIPE_NOT_FOUND";
     public const string RECIPE_PICK_NOT_FOUND = "RECIPE_PICK_NOT_FOUND";
     public const string RECIPE_FAMILY_NOT_FOUND = "RECIPE_FAMILY_NOT_FOUND";

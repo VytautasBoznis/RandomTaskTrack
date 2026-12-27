@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, Plus } from 'lucide-react';
-import { getGear } from '../api';
+import { createGear, getGear, updateGearItem } from '../api';
 import { GEAR_KINDS, gearName, gearQuantity, isLow, matchesGear } from '../gear';
 import { useApiError } from '../hooks';
 import { href, navigate, redirect, useRoute } from '../routes';
@@ -117,7 +117,10 @@ export default function Gear({ onUnauthorized }: { onUnauthorized: () => void })
       {editing && (
         <GearForm
           item={editing === 'new' ? null : editing}
-          onSaved={async (saved) => {
+          onSave={async (draft, photos) => {
+            const saved =
+              editing === 'new' ? (await createGear([draft], photos))[0] : await updateGearItem(editing.id, draft);
+
             setEditing(null);
             await reload();
             navigate(href('gear', 'all', saved.id));

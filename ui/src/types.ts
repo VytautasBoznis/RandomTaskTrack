@@ -301,6 +301,40 @@ export interface GearItem extends GearDraft {
   updatedAt: string;
 }
 
+// ── Projects ─────────────────────────────────────────────────────────────────
+
+export interface ProjectDraft {
+  title: string;
+  details: string;
+}
+
+/** One thing a project takes. You have it when there is a gearId. */
+export interface Need {
+  id: string;
+  kind: GearKind;
+  name: string;
+  quantity: string;
+  specs: string;
+  why: string;
+  optional: boolean;
+  /** Roughly, in euros, for all of it. */
+  price: number | null;
+  /** About the match, such as "You have 1 m, this takes 5 m". */
+  note: string;
+  gearId: string | null;
+  notNeeded: boolean;
+}
+
+export interface Project extends ProjectDraft {
+  id: string;
+  /** How the AI would build it. */
+  summary: string;
+  /** Null until the AI has answered. */
+  askedAt: string | null;
+  askModel: string | null;
+  needs: Need[];
+}
+
 // ── Plants ───────────────────────────────────────────────────────────────────
 
 /** PlantKind: 1 a plant you have, 2 a seed packet not sown yet. */
@@ -437,6 +471,7 @@ export type AiJobKind =
   | 'plant-photo'
   | 'plant-diagnosis'
   | 'gear-reading'
+  | 'project-needs'
   | 'learning-plan'
   | 'credential-renewal'
   | 'chat';
@@ -445,7 +480,7 @@ export type AiJobKind =
 export interface AiJob {
   id: string;
   kind: AiJobKind;
-  /** The plant, photo, health check, goal, credential or conversation. */
+  /** The plant, photo, health check, gear, project, goal, credential or conversation. */
   targetId: string;
   status: (typeof AiJobStatuses)[keyof typeof AiJobStatuses];
   result: unknown;

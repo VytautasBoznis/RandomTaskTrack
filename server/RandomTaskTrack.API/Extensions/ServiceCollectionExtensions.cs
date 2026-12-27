@@ -12,6 +12,7 @@ using RandomTaskTrack.Business.Operations.Gear;
 using RandomTaskTrack.Business.Operations.Learning;
 using RandomTaskTrack.Business.Operations.Notes;
 using RandomTaskTrack.Business.Operations.Plants;
+using RandomTaskTrack.Business.Operations.Projects;
 using RandomTaskTrack.Business.Operations.Recipes;
 using RandomTaskTrack.Business.Operations.Recurrences;
 using RandomTaskTrack.Business.Operations.Settings;
@@ -20,6 +21,7 @@ using RandomTaskTrack.Business.Finance.Sources;
 using RandomTaskTrack.Business.Gear;
 using RandomTaskTrack.Business.Learning;
 using RandomTaskTrack.Business.Plants;
+using RandomTaskTrack.Business.Projects;
 using RandomTaskTrack.Business.Recipes;
 using RandomTaskTrack.Business.Recipes.Sources;
 using RandomTaskTrack.Business.Repositories.Auth;
@@ -31,6 +33,7 @@ using RandomTaskTrack.Business.Repositories.Jobs;
 using RandomTaskTrack.Business.Repositories.Learning;
 using RandomTaskTrack.Business.Repositories.Notes;
 using RandomTaskTrack.Business.Repositories.Plants;
+using RandomTaskTrack.Business.Repositories.Projects;
 using RandomTaskTrack.Business.Repositories.Recipes;
 using RandomTaskTrack.Business.Repositories.Recurrences;
 using RandomTaskTrack.Business.Repositories.Settings;
@@ -46,6 +49,7 @@ using RandomTaskTrack.Data.Request.Gear;
 using RandomTaskTrack.Data.Request.Learning;
 using RandomTaskTrack.Data.Request.Notes;
 using RandomTaskTrack.Data.Request.Plants;
+using RandomTaskTrack.Data.Request.Projects;
 using RandomTaskTrack.Data.Request.Recipes;
 using RandomTaskTrack.Data.Request.Recurrences;
 using RandomTaskTrack.Data.Request.Settings;
@@ -58,6 +62,7 @@ using RandomTaskTrack.Data.Validator.Gear;
 using RandomTaskTrack.Data.Validator.Learning;
 using RandomTaskTrack.Data.Validator.Notes;
 using RandomTaskTrack.Data.Validator.Plants;
+using RandomTaskTrack.Data.Validator.Projects;
 using RandomTaskTrack.Data.Validator.Recipes;
 using RandomTaskTrack.Data.Validator.Recurrences;
 using RandomTaskTrack.Data.Validator.Settings;
@@ -68,6 +73,7 @@ using RandomTaskTrack.Interfaces.Finance;
 using RandomTaskTrack.Interfaces.Gear;
 using RandomTaskTrack.Interfaces.Learning;
 using RandomTaskTrack.Interfaces.Plants;
+using RandomTaskTrack.Interfaces.Projects;
 using RandomTaskTrack.Interfaces.Recipes;
 using RandomTaskTrack.Interfaces.Repositories.Auth;
 using RandomTaskTrack.Interfaces.Repositories.Chat;
@@ -78,6 +84,7 @@ using RandomTaskTrack.Interfaces.Repositories.Jobs;
 using RandomTaskTrack.Interfaces.Repositories.Learning;
 using RandomTaskTrack.Interfaces.Repositories.Notes;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
+using RandomTaskTrack.Interfaces.Repositories.Projects;
 using RandomTaskTrack.Interfaces.Repositories.Recipes;
 using RandomTaskTrack.Interfaces.Repositories.Recurrences;
 using RandomTaskTrack.Interfaces.Repositories.Settings;
@@ -125,6 +132,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAiJobsRepository, AiJobsRepository>();
         services.AddScoped<ILearningRepository, LearningRepository>();
         services.AddScoped<IGearRepository, GearRepository>();
+        services.AddScoped<IProjectsRepository, ProjectsRepository>();
         services.AddScoped<ISettingsRepository, SettingsRepository>();
 
         return services;
@@ -142,6 +150,7 @@ public static class ServiceCollectionExtensions
         // the plant anyway.
         services.AddScoped<IPlantResearcher, AiPlantResearcher>();
         services.AddScoped<IGearReader, AiGearReader>();
+        services.AddScoped<INeedsFinder, AiNeedsFinder>();
 
         // Somebody is standing at a pot waiting for this one.
         services.AddHttpClient(nameof(GbifSpecies), client => client.Timeout = TimeSpan.FromSeconds(5));
@@ -389,6 +398,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<GetGearPhotoRequest>, GetGearPhotoRequestValidator>();
         services.AddSingleton<IValidator<DeleteGearPhotoRequest>, DeleteGearPhotoRequestValidator>();
 
+        // Projects
+        services.AddSingleton<IValidator<GetProjectsRequest>, GetProjectsRequestValidator>();
+        services.AddSingleton<IValidator<CreateProjectRequest>, CreateProjectRequestValidator>();
+        services.AddSingleton<IValidator<UpdateProjectRequest>, UpdateProjectRequestValidator>();
+        services.AddSingleton<IValidator<DeleteProjectRequest>, DeleteProjectRequestValidator>();
+        services.AddSingleton<IValidator<AskProjectNeedsRequest>, AskProjectNeedsRequestValidator>();
+        services.AddSingleton<IValidator<CorrectNeedRequest>, CorrectNeedRequestValidator>();
+        services.AddSingleton<IValidator<FulfilNeedRequest>, FulfilNeedRequestValidator>();
+
         // Settings
         services.AddSingleton<IValidator<GetSettingsRequest>, GetSettingsRequestValidator>();
         services.AddSingleton<IValidator<UpdateSettingsRequest>, UpdateSettingsRequestValidator>();
@@ -528,6 +546,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ReadGearOperation>();
         services.AddScoped<GetGearPhotoOperation>();
         services.AddScoped<DeleteGearPhotoOperation>();
+
+        // Projects
+        services.AddScoped<GetProjectsOperation>();
+        services.AddScoped<CreateProjectOperation>();
+        services.AddScoped<UpdateProjectOperation>();
+        services.AddScoped<DeleteProjectOperation>();
+        services.AddScoped<AskProjectNeedsOperation>();
+        services.AddScoped<CorrectNeedOperation>();
+        services.AddScoped<FulfilNeedOperation>();
 
         // Settings
         services.AddScoped<GetSettingsOperation>();

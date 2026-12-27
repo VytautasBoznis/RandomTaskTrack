@@ -9,8 +9,8 @@ the status here when a chunk is done.
 | 2 | Pot labels and scanner | M | 1 | Built 2026-12-26 (`v0.17`), not tried on the tablet yet |
 | 3 | Quirks and warnings | S | – | Built 2026-12-27 (no migration), no real lookup tried yet |
 | 4 | Gear inventory | M | – | Built 2026-12-27 (`v0.18`) |
-| 5 | Projects | L | 4 | Next |
-| 6 | Wanted plants | M | 5 | To do |
+| 5 | Projects | L | 4 | Built 2026-12-27 (`v0.19`), no real answer tried yet |
+| 6 | Wanted plants | M | 5 | Next |
 | 7 | Plant finder | L | 3, 6 | To do |
 
 ## What this is for
@@ -28,7 +28,7 @@ could I keep, what would I need for it, and do I have that already".
 - Ways to do things are visible buttons with words on them. It is a touch
   screen, so there are no tooltips.
 - Asking the AI is a job (`AiJobRunner`), and nothing is asked for twice.
-- Migrations are never edited once applied. The next version is `v0.19`.
+- Migrations are never edited once applied. The next version is `v0.20`.
 
 ## 1. Daily check-in (done)
 
@@ -144,14 +144,12 @@ no information says so.
 **Done when:** a list of 20 items can be pasted in and any of them found.
 
 `gear_items.used_for` is plain text and is what the "already used for X" warning
-in chunks 5 and 6 should read. "Home conditions" is `app_settings.home_conditions`.
-Nothing reads it yet, and Settings says so: drop that line when something does.
-For matching in chunk 5, `gear_items.reading` says more about an item than its
-name does, and `amount` says whether there is enough.
+in chunks 5 and 6 reads. "Home conditions" is `app_settings.home_conditions`, and
+goes to the AI with every project.
 
 Still to do by hand: photograph one real package and check the answer.
 
-## 5. Projects
+## 5. Projects (built)
 
 "If I want to build automatic watering, what would I need, and do I have it?"
 Not only for plants.
@@ -166,6 +164,22 @@ Not only for plants.
   chunk 6 uses it too.
 
 **Done when:** asking again keeps the corrections, and "got it" shows up in Gear.
+
+Projects are the second view under Gear. How it is built is in the README, under
+"Things worth knowing". Decided while building:
+
+- "Not needed" is a correction too. Without it a wrong line came back every time.
+- When there is some but not enough, it counts as missing, with a note saying what
+  there is.
+- "Got it" opens the gear form filled in, because a consumable needs the amount
+  that was bought, not the amount the project takes.
+
+Still to do by hand: ask about one real project, and check the matches and prices.
+
+For chunk 6: the table is `gear_needs`, and `plant_id` is there and unused.
+`NeedsList` does not care who a need belongs to except for the ID it is given.
+`AiNeedsFinder` and its prompt are about building something, so a plant needs a
+prompt of its own.
 
 ## 6. Wanted plants
 

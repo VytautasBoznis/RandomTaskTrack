@@ -24,6 +24,7 @@ import Notes from './components/Notes';
 import PlantCheckIns from './components/PlantCheckIns';
 import PlantLabels from './components/PlantLabels';
 import Plants from './components/Plants';
+import Projects from './components/Projects';
 import RecipeHistory from './components/RecipeHistory';
 import RecipeSearch from './components/RecipeSearch';
 import RecipeWeekly from './components/RecipeWeekly';
@@ -96,7 +97,10 @@ export const SECTIONS: Section[] = [
     id: 'gear',
     label: 'Gear',
     icon: Wrench,
-    views: [{ id: 'all', label: 'All', component: Gear }],
+    views: [
+      { id: 'all', label: 'All', component: Gear },
+      { id: 'projects', label: 'Projects', component: Projects },
+    ],
   },
   {
     id: 'learning',

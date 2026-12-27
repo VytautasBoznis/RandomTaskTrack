@@ -35,6 +35,7 @@ import type {
   LearningGoal,
   LearningOverview,
   LedgerEntry,
+  Need,
   Note,
   NoteDraft,
   PhotoDraft,
@@ -47,6 +48,8 @@ import type {
   PlantSowingStep,
   PlantTreatmentStep,
   PriceRefreshResult,
+  Project,
+  ProjectDraft,
   ProjectionPoint,
   RecipeCandidate,
   RecipeFamily,
@@ -370,6 +373,31 @@ export const deleteGearPhoto = (photoId: string) =>
 
 export const deleteGearItem = (id: string) =>
   request<{ success: boolean }>(`/gear/${id}`, { method: 'DELETE' });
+
+// ── Projects ─────────────────────────────────────────────────────────────────
+
+export const getProjects = async () => (await request<{ projects: Project[] }>('/projects')).projects;
+
+/** Also starts asking what it takes. useRunningJob finds that by the project. */
+export const createProject = async (draft: ProjectDraft) =>
+  (await request<{ project: Project }>('/projects', { method: 'POST', body: JSON.stringify(draft) })).project;
+
+export const updateProject = async (id: string, draft: ProjectDraft) =>
+  (await request<{ project: Project }>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(draft) })).project;
+
+export const deleteProject = (id: string) =>
+  request<{ success: boolean }>(`/projects/${id}`, { method: 'DELETE' });
+
+export const askProjectNeeds = async (id: string) =>
+  (await ask<{ project: Project }>(`/projects/${id}/needs`)).project;
+
+/** No gearId says that what it was matched with is not it. */
+export const correctNeed = async (id: string, change: { gearId: string | null; notNeeded: boolean }) =>
+  (await request<{ need: Need }>(`/projects/needs/${id}`, { method: 'PUT', body: JSON.stringify(change) })).need;
+
+/** "Got it": adds the item to the gear, which then covers the need. */
+export const fulfilNeed = async (id: string, item: GearDraft) =>
+  (await request<{ need: Need }>(`/projects/needs/${id}/gear`, { method: 'POST', body: JSON.stringify({ item }) })).need;
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 

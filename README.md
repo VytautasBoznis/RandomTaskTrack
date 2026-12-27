@@ -131,6 +131,12 @@ Jenkinsfile   build → push → deploy
 | POST | `/api/gear/{id}/photos` | add up to four photos, and start reading them (*job*) |
 | POST | `/api/gear/{id}/reading` | *job* — read the photos again |
 | GET/DELETE | `/api/gear/photos/{id}` | the image bytes · remove one |
+| GET | `/api/projects` | everything to build, each with what it takes — one call |
+| POST | `/api/projects` | add a project, and start asking what it takes (*job*) |
+| PUT/DELETE | `/api/projects/{id}` | the title and details · the project and its list |
+| POST | `/api/projects/{id}/needs` | *job* — ask again; what the owner said about the list survives it |
+| PUT | `/api/projects/needs/{id}` | say which gear covers a need, that the match is wrong, or that it is not needed |
+| POST | `/api/projects/needs/{id}/gear` | "got it": add the item to the gear and match it, both or neither |
 | GET/PUT | `/api/settings` | the household's settings: the address on pot labels, and what it is like at home |
 | POST | `/api/chat/messages` | *job* — one agent turn; 409 while the previous one is still running |
 | GET | `/api/chat/conversations`, `/api/chat/conversations/{id}` | |
@@ -313,6 +319,21 @@ Photos of an item are read by `AiGearReader`, a job like the others and built
 like the plant lookup. The answer is kept whole in `gear_items.reading`, and only
 fills in what the owner left empty. An item can be added from photos alone: its
 name is blank until they are read, and only then does the AI pick the kind.
+
+**A project's list is the AI's, and the owner's word on it is not.** `gear_needs`
+holds one row per thing a project takes. It is there when `gear_id` is set, and
+on the shopping list when it is not. Asking again rewrites the rows, except for
+three columns only the owner sets: `picked` (this gear covers it), `rejected_ids`
+(this gear does not) and `not_needed`. A row with any of them stays even when the
+new answer leaves it out. A rejection is of one item rather than of matching at
+all, so something bought later can still match. All of that is `NeedsList.Merge`,
+which runs on the list as it is once the answer arrives, so a correction made
+while the AI is thinking counts too. The AI is told the corrections as well, to
+plan around them, but nothing relies on it listening.
+
+Gear and needs go to the AI as `g1` and `n1` and are turned back afterwards; one
+that does not exist is no match. The table can belong to a plant instead of a
+project (`plant_id`), which nothing uses yet.
 
 **Plant health is a log, not a ticket.** One table, `plant_health_checks`, one
 row per entry: a comment, photos, a verdict, a diagnosis, in any combination.
