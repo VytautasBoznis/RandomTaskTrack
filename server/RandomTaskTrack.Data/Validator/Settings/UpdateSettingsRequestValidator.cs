@@ -13,6 +13,8 @@ public class UpdateSettingsRequestValidator : AbstractValidator<UpdateSettingsRe
             .Must(BeJustAnAddress)
             .WithMessage("The address has to look like http://tasks.lan, with nothing after the name or port.")
             .When(x => !string.IsNullOrWhiteSpace(x.LabelAddress));
+
+        RuleFor(x => x.HomeConditions).MaximumLength(1000);
     }
 
     private static bool BeJustAnAddress(string? address) =>

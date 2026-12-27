@@ -22,6 +22,7 @@ import { FormSheet } from '../ui/Sheet';
 import PlantCheckIn, { CheckInHistory, dueNow, needsCheckIn } from './PlantCheckIn';
 import PlantHealth, { HealthBadge, healthOf, type HealthEntry } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
+import PlantTraits from './PlantTraits';
 import ScanButton from './ScanButton';
 import TaskRow from './TaskRow';
 import { PlantKinds } from '../types';
@@ -35,7 +36,6 @@ const CARE_FIELDS: { label: string; key: keyof PlantProfile }[] = [
   { label: 'Soil', key: 'soil' },
   { label: 'Feeding', key: 'feeding' },
   { label: 'Repotting', key: 'repotting' },
-  { label: 'Toxicity', key: 'toxicity' },
 ];
 
 export default function PlantCard({
@@ -259,6 +259,8 @@ export default function PlantCard({
           {profile.reasoning && ` ${profile.reasoning}`}
         </p>
       )}
+
+      <PlantTraits plant={plant} />
 
       {/* What to do about it comes before what to know about it: this gets
           opened with a watering can in hand. */}

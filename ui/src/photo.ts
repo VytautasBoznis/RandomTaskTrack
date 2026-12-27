@@ -1,3 +1,5 @@
+import type { PhotoDraft } from './types';
+
 /**
  * Turning what the camera gives us into what the API wants.
  *
@@ -18,6 +20,9 @@ export interface CapturedPhoto {
   /** For the preview, before anything is uploaded. Caller revokes it. */
   previewUrl: string;
 }
+
+/** What of it goes to the server. */
+export const toDraft = (photo: CapturedPhoto): PhotoDraft => ({ imageBase64: photo.base64, mediaType: photo.mediaType });
 
 /** The photo the right way up, and no longer than `maxEdge` either way. */
 export async function draw(file: File, maxEdge: number): Promise<HTMLCanvasElement> {

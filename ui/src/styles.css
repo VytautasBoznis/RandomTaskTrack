@@ -1438,6 +1438,22 @@ details[open] > summary::before {
   width: auto;
 }
 
+/* What to know before touching it: who it harms, and what it does. */
+.traits {
+  display: grid;
+  gap: 8px;
+}
+
+.traits ul {
+  display: grid;
+  gap: 8px;
+}
+
+.traits ul.brief {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 /* Several plants could be the one on a label. */
 .choices {
   display: grid;

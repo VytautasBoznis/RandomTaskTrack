@@ -25,6 +25,8 @@ import type {
   FinanceOverview,
   FinanceTarget,
   FlowDraft,
+  GearDraft,
+  GearItem,
   GoalDraft,
   GoalEdit,
   HeldCredential,
@@ -35,6 +37,7 @@ import type {
   LedgerEntry,
   Note,
   NoteDraft,
+  PhotoDraft,
   Plant,
   PlantCareTask,
   PlantDraft,
@@ -332,6 +335,42 @@ export const updateNote = (id: string, draft: NoteDraft) =>
 export const deleteNote = (id: string) =>
   request<{ success: boolean }>(`/notes/${id}`, { method: 'DELETE' });
 
+// ── Gear ─────────────────────────────────────────────────────────────────────
+
+export const getGear = async () => (await request<{ items: GearItem[] }>('/gear')).items;
+
+/** One or many, and all of them or none. Photos are for one, and start a job. */
+export const createGear = async (items: GearDraft[], photos: PhotoDraft[] = []) =>
+  (
+    await request<{ items: GearItem[] }>('/gear', {
+      method: 'POST',
+      body: JSON.stringify({ items, photos }),
+    })
+  ).items;
+
+export const updateGearItem = async (id: string, draft: GearDraft) =>
+  (
+    await request<{ item: GearItem }>(`/gear/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ item: draft }),
+    })
+  ).item;
+
+/** `job` is the AI looking at them, just started. */
+export const addGearPhotos = (id: string, photos: PhotoDraft[]) =>
+  request<{ item: GearItem; job: AiJob }>(`/gear/${id}/photos`, {
+    method: 'POST',
+    body: JSON.stringify({ photos }),
+  });
+
+export const readGear = async (id: string) => (await ask<{ item: GearItem }>(`/gear/${id}/reading`)).item;
+
+export const deleteGearPhoto = (photoId: string) =>
+  request<{ success: boolean }>(`/gear/photos/${photoId}`, { method: 'DELETE' });
+
+export const deleteGearItem = (id: string) =>
+  request<{ success: boolean }>(`/gear/${id}`, { method: 'DELETE' });
+
 // ── Settings ─────────────────────────────────────────────────────────────────
 
 export const getSettings = async () => (await request<{ settings: AppSettings }>('/settings')).settings;
@@ -399,10 +438,10 @@ export const deletePlantPhoto = (photoId: string) =>
  * cannot send a header, so the bytes are fetched like any other call and handed
  * to the tag as an object URL. The caller owns revoking it.
  */
-export async function fetchPlantPhoto(photoId: string): Promise<string> {
+export async function fetchPhoto(of: 'plants' | 'gear', photoId: string): Promise<string> {
   const token = getToken();
 
-  const response = await fetch(`${API_BASE}/plants/photos/${photoId}`, {
+  const response = await fetch(`${API_BASE}/${of}/photos/${photoId}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 

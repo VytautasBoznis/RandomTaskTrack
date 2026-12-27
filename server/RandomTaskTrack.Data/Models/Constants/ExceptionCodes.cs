@@ -14,6 +14,8 @@ public static class ExceptionCodes
     public const string DOMAIN_NOT_FOUND = "DOMAIN_NOT_FOUND";
     public const string CONVERSATION_NOT_FOUND = "CONVERSATION_NOT_FOUND";
     public const string NOTE_NOT_FOUND = "NOTE_NOT_FOUND";
+    public const string GEAR_NOT_FOUND = "GEAR_NOT_FOUND";
+    public const string GEAR_READING_FAILED = "GEAR_READING_FAILED";
 
     public const string RECIPE_NOT_FOUND = "RECIPE_NOT_FOUND";
     public const string RECIPE_PICK_NOT_FOUND = "RECIPE_PICK_NOT_FOUND";

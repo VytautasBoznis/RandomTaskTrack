@@ -8,6 +8,7 @@ import {
   Settings,
   Sprout,
   Wallet,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import Chat from './components/Chat';
@@ -17,6 +18,7 @@ import Dashboard from './components/Dashboard';
 import FinanceAssets from './components/FinanceAssets';
 import FinanceCash from './components/FinanceCash';
 import FinanceOverviewPane from './components/FinanceOverviewPane';
+import Gear from './components/Gear';
 import LearningPaths from './components/LearningPaths';
 import Notes from './components/Notes';
 import PlantCheckIns from './components/PlantCheckIns';
@@ -89,6 +91,12 @@ export const SECTIONS: Section[] = [
       { id: 'cash', label: 'In and out', component: FinanceCash },
       { id: 'assets', label: 'Own and owe', component: FinanceAssets },
     ],
+  },
+  {
+    id: 'gear',
+    label: 'Gear',
+    icon: Wrench,
+    views: [{ id: 'all', label: 'All', component: Gear }],
   },
   {
     id: 'learning',

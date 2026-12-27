@@ -33,7 +33,14 @@ public class PlantProfile
     public string Feeding { get; set; } = "";
     public string Repotting { get; set; } = "";
 
-    /// <summary>Cats, dogs, children. Empty when it is harmless.</summary>
+    /// <summary>What is unusual about it: "Folds its leaves when touched".</summary>
+    public List<string> Quirks { get; set; } = new();
+
+    /// <summary>Null for a plant looked up before these were asked for.</summary>
+    public PlantWarnings? Warnings { get; set; }
+
+    /// <summary>What <see cref="Warnings"/> replaced. No longer asked for, and
+    /// here so a plant not looked up since keeps the warning it has.</summary>
     public string Toxicity { get; set; } = "";
 
     /// <summary>"Yellow lower leaves usually means overwatering" — one line each.</summary>

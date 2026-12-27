@@ -9,11 +9,15 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
   const { error, setError, fail } = useApiError(onUnauthorized);
   const { busy, run } = useBusy(fail, () => setError(null));
   const [address, setAddress] = useState<string | null>(null);
+  const [conditions, setConditions] = useState('');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     getSettings()
-      .then((settings) => setAddress(settings.labelAddress ?? ''))
+      .then((settings) => {
+        setAddress(settings.labelAddress ?? '');
+        setConditions(settings.homeConditions);
+      })
       .catch(fail);
   }, [fail]);
 
@@ -22,9 +26,10 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
     setSaved(false);
 
     run('save', async () => {
-      const settings = await updateSettings({ labelAddress: address ?? '' });
+      const settings = await updateSettings({ labelAddress: address ?? '', homeConditions: conditions });
 
       setAddress(settings.labelAddress ?? '');
+      setConditions(settings.homeConditions);
       setSaved(true);
     });
   };
@@ -32,10 +37,10 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
   return (
     <Page error={error} loading={address === null}>
       <form className="card settings" onSubmit={submit}>
-        <h2>Plant labels</h2>
+        <h2>Household</h2>
 
         <label>
-          Address in the codes
+          Address in the plant label codes
           <input
             value={address ?? ''}
             onChange={(e) => {
@@ -55,6 +60,21 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
             browser, {window.location.origin}. Scanning from inside the app works whatever this says, so labels that are
             already printed stay good.
           </small>
+        </label>
+
+        <label>
+          Conditions at home
+          <textarea
+            value={conditions}
+            onChange={(e) => {
+              setConditions(e.target.value);
+              setSaved(false);
+            }}
+            rows={3}
+            maxLength={1000}
+            placeholder="19–22 °C, 35% humidity in winter"
+          />
+          <small>Kept for working out which plants would do well here. Nothing reads it yet.</small>
         </label>
 
         <div className="actions">

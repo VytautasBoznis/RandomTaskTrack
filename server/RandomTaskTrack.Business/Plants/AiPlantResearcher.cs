@@ -33,7 +33,7 @@ public class AiPlantResearcher : IPlantResearcher
     /// and the answer is not all this pays for. Thinking counts against the same
     /// ceiling, and this model thinks before it writes, so a budget sized to the
     /// JSON alone gets spent before the JSON starts.</summary>
-    private const int MaxTokens = 6000;
+    private const int MaxTokens = 8000;
 
     /// <summary>A stage read is two fields, but the thinking in front of them
     /// comes out of the same ceiling. At 500 it was spent before the answer
@@ -65,8 +65,14 @@ public class AiPlantResearcher : IPlantResearcher
     /// <summary>Sow, germinate, pot on, harden off, plant out, feed, harvest.</summary>
     private const int MaxSowingSteps = 8;
 
+    /// <summary>They are read at every check-in, so only what stands out.</summary>
+    private const int MaxQuirks = 3;
+
     /// <summary>Three years, matching CreateSowingPlanRequestValidator.</summary>
     private const int MaxDayOffset = 1095;
+
+    /// <summary>Unknown is not on it: anything that is not one of these is.</summary>
+    private static readonly string[] Severities = ["none", "mild", "serious", "deadly"];
 
     private const string SharedRules = """
         Reply with a single JSON object and nothing else. No prose before or after it, no code fences.
@@ -79,6 +85,9 @@ public class AiPlantResearcher : IPlantResearcher
         - Metric units. Celsius.
         - Where the plant lives changes the answer — a north window is not a south one. Use the location you are given.
         - Leave a field as an empty string when you genuinely have nothing useful to say. Do not pad it.
+        - `quirks`: up to three things that are unusual about this plant and that its owner would notice or should know when handling it, a few words each: "Folds its leaves when touched", "Drops its petals if handled". Not care advice, and nothing about poison. An empty list is a good answer for an ordinary plant.
+        - `warnings`: always answer for cats, dogs and people, children included. `how` says how the harm happens (eaten, sap on skin, spines, pollen) and what it does. `severity` is the worst it realistically does: "mild" passes by itself, "serious" needs a vet or a doctor, "deadly" can kill.
+        - Check `warnings` against a published source for the species, such as the ASPCA list or a poison centre. Use "none" only when such a source says it is harmless to that one. When you find nothing reliable, or cannot tell which plant it is and the candidates differ, use "unknown". Never read an absence of reports as harmless. When sources disagree, give the more cautious answer and say in `how` that they disagree.
         """;
 
     private const string PlantPrompt = $$"""
@@ -101,7 +110,12 @@ public class AiPlantResearcher : IPlantResearcher
           "soil": "",
           "feeding": "",
           "repotting": "",
-          "toxicity": "Cats, dogs, children. Say plainly if it is harmless.",
+          "quirks": ["Drops leaves when it is moved"],
+          "warnings": {
+            "cats": {"severity": "none | mild | serious | deadly | unknown", "how": "Eaten: burning mouth, drooling, vomiting."},
+            "dogs": {"severity": "", "how": ""},
+            "people": {"severity": "", "how": "Sap on skin: itching and a rash."}
+          },
           "commonProblems": ["Yellow lower leaves usually means overwatering", "..."],
           "careTasks": [{"title": "Water", "intervalDays": 7, "notes": "Half as often from November to February."}]
         }
@@ -133,7 +147,12 @@ public class AiPlantResearcher : IPlantResearcher
           "soil": "",
           "feeding": "",
           "repotting": "Potting on, for something raised in modules.",
-          "toxicity": "",
+          "quirks": ["Fruit splits after heavy rain"],
+          "warnings": {
+            "cats": {"severity": "none | mild | serious | deadly | unknown", "how": "Leaves and stems eaten: upset stomach."},
+            "dogs": {"severity": "", "how": ""},
+            "people": {"severity": "", "how": ""}
+          },
           "commonProblems": ["Leggy seedlings mean not enough light", "..."],
           "careTasks": [{"title": "Water", "intervalDays": 3, "notes": "Seedlings dry out faster than established plants."}],
           "sowing": {
@@ -240,6 +259,13 @@ public class AiPlantResearcher : IPlantResearcher
 
         profile.Confidence = profile.Confidence.Trim().ToLowerInvariant();
         profile.CareTasks = CleanCareTasks(profile.CareTasks);
+        profile.Quirks = (profile.Quirks ?? []).Select(Tidy).Where(quirk => quirk != "").Take(MaxQuirks).ToList();
+        profile.Warnings = new PlantWarnings
+        {
+            Cats = Clean(profile.Warnings?.Cats),
+            Dogs = Clean(profile.Warnings?.Dogs),
+            People = Clean(profile.Warnings?.People)
+        };
         profile.Sowing = isSeed ? CleanSowing(profile.Sowing) : null;
 
         return new PlantResearchResult { Profile = profile, Model = response.Model };
@@ -495,7 +521,7 @@ public class AiPlantResearcher : IPlantResearcher
     /// than failing on, and a search-backed answer sometimes arrives with a
     /// sentence in front of it. Anything outside the outermost braces is dropped.
     /// </summary>
-    private static string ExtractJson(string? content)
+    internal static string ExtractJson(string? content)
     {
         string text = (content ?? string.Empty).Trim();
 
@@ -548,6 +574,18 @@ public class AiPlantResearcher : IPlantResearcher
             .ToList(),
         Avoid = (analysis.Avoid ?? []).Where(line => !string.IsNullOrWhiteSpace(line)).ToList()
     };
+
+    /// <summary>An answer that is missing or unreadable is "unknown", never "none".</summary>
+    private static PlantHarm Clean(PlantHarm? harm)
+    {
+        string severity = Tidy(harm?.Severity).ToLowerInvariant();
+
+        return new PlantHarm
+        {
+            Severity = Severities.Contains(severity) ? severity : PlantHarm.UNKNOWN,
+            How = Tidy(harm?.How)
+        };
+    }
 
     private static string Tidy(string? text) => (text ?? "").Trim();
 

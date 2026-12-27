@@ -125,7 +125,13 @@ Jenkinsfile   build → push → deploy
 | POST | `/api/learning/credentials/{id}/renewal` | *job* — look up whether it expires, and how it renews |
 | POST | `/api/learning/credentials/{id}/reminder` | a dated renewal on the board; rejected for a permanent one |
 | GET/POST/PUT/DELETE | `/api/notes` | markdown notes, newest edit first |
-| GET/PUT | `/api/settings` | the household's settings; so far the address on pot labels |
+| GET | `/api/gear` | every tool, piece of equipment, part and consumable |
+| POST | `/api/gear` | add `items`, one or a pasted list; all are saved or none. `photos` go with a single one, and start reading them (*job*) |
+| PUT/DELETE | `/api/gear/{id}` | PUT replaces everything that can be typed |
+| POST | `/api/gear/{id}/photos` | add up to four photos, and start reading them (*job*) |
+| POST | `/api/gear/{id}/reading` | *job* — read the photos again |
+| GET/DELETE | `/api/gear/photos/{id}` | the image bytes · remove one |
+| GET/PUT | `/api/settings` | the household's settings: the address on pot labels, and what it is like at home |
 | POST | `/api/chat/messages` | *job* — one agent turn; 409 while the previous one is still running |
 | GET | `/api/chat/conversations`, `/api/chat/conversations/{id}` | |
 | GET | `/api/jobs/{id}` | whether the AI has answered: running, done with the result, or failed with the reason |
@@ -287,6 +293,26 @@ tablet's own camera app does follow the address, which is what Settings is for.
 Two libraries do this: `qr` draws the codes and `zxing-wasm` reads them. `qr`
 can read too, but in a test it missed most close-up codes tilted by 30 degrees,
 and zxing missed none.
+
+**"Not known" is an answer, and silence is not "safe".** The lookup says for
+cats, dogs and people how badly a plant harms them and how. "None" is only for
+when a source says so. Anything missing or unreadable is stored as "unknown",
+and a plant that was never looked up says it is not known. One looked up before
+these existed has no `warnings`, so its old `toxicity` text is shown instead.
+
+**Gear is a list of what there is, and nothing takes any off by itself.** Most
+things have a quantity in text ("a pair"). A consumable has a number and a unit
+instead, and a level at which it is running low, because running out is what
+there is to know about soil or plant food. Someone types what is left. The level
+is a fifth of the amount unless one is given. `used_for` is a warning, not a
+reservation: something in use for one plant still counts as something you have.
+A pasted list is read in the browser by `ui/src/gear.ts`, one item per line, and
+shown before it is saved. The search runs there too, without accents.
+
+Photos of an item are read by `AiGearReader`, a job like the others and built
+like the plant lookup. The answer is kept whole in `gear_items.reading`, and only
+fills in what the owner left empty. An item can be added from photos alone: its
+name is blank until they are read, and only then does the AI pick the kind.
 
 **Plant health is a log, not a ticket.** One table, `plant_health_checks`, one
 row per entry: a comment, photos, a verdict, a diagnosis, in any combination.

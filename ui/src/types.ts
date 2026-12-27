@@ -244,6 +244,63 @@ export interface NoteDraft {
   content: string;
 }
 
+// ── Gear ─────────────────────────────────────────────────────────────────────
+
+/** GearKind on the server. */
+export type GearKind = 1 | 2 | 3 | 4;
+
+export const GearKinds = { Tool: 1, Equipment: 2, Part: 3, Consumable: 4 } as const;
+
+/** GearUnits on the server. */
+export type GearUnit = 'ml' | 'l' | 'g' | 'kg' | 'm' | 'pcs';
+
+/** A photo on its way up: raw base64, no data: prefix. */
+export interface PhotoDraft {
+  imageBase64: string;
+  mediaType: string;
+}
+
+/** Text is as typed, and empty where nothing was said. */
+export interface GearDraft {
+  kind: GearKind;
+  name: string;
+  /** Text. A consumable has an amount instead. */
+  quantity: string;
+  /** What is left of a consumable. Null when nobody has said. */
+  amount: number | null;
+  unit: GearUnit | null;
+  /** At this much or less it is running low. Null has the server take a fifth. */
+  lowAt: number | null;
+  location: string;
+  specs: string;
+  /** What it is already in use for. It still counts as something you have. */
+  usedFor: string;
+}
+
+/** What the AI made of an item's photos. */
+export interface GearReading {
+  summary: string;
+  contents: string;
+  use: string;
+  goodFor: string;
+  watchOut: string;
+  /** "high" | "medium" | "low" — shown when it is not high. */
+  confidence: string;
+  reasoning: string;
+}
+
+/** The name is empty until the photo it was added from has been read. */
+export interface GearItem extends GearDraft {
+  id: string;
+  reading: GearReading | null;
+  readAt: string | null;
+  readingModel: string | null;
+  /** Newest first. */
+  photoIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 // ── Plants ───────────────────────────────────────────────────────────────────
 
 /** PlantKind: 1 a plant you have, 2 a seed packet not sown yet. */
@@ -291,6 +348,12 @@ export interface PlantPhoto {
 }
 
 /** The lookup's answer. Every field is prose to read; empty means "nothing useful". */
+export interface PlantHarm {
+  /** "none" is a source saying so. Finding nothing is "unknown". */
+  severity: 'none' | 'mild' | 'serious' | 'deadly' | 'unknown';
+  how: string;
+}
+
 export interface PlantProfile {
   speciesCommon: string | null;
   speciesLatin: string | null;
@@ -305,6 +368,10 @@ export interface PlantProfile {
   soil: string;
   feeding: string;
   repotting: string;
+  quirks: string[];
+  /** Null until the plant is looked up again, for one from before these. */
+  warnings: { cats: PlantHarm; dogs: PlantHarm; people: PlantHarm } | null;
+  /** What such a plant has instead of warnings. */
   toxicity: string;
   commonProblems: string[];
   careTasks: PlantCareTask[];
@@ -358,7 +425,7 @@ export interface PlantHealthCheck {
 export interface PlantHealthDraft {
   comment: string | null;
   status: PlantHealthStatus | null;
-  photos: { imageBase64: string; mediaType: string }[];
+  photos: PhotoDraft[];
 }
 
 /** Mirrors AiJobStatus. */
@@ -369,6 +436,7 @@ export type AiJobKind =
   | 'plant-lookup'
   | 'plant-photo'
   | 'plant-diagnosis'
+  | 'gear-reading'
   | 'learning-plan'
   | 'credential-renewal'
   | 'chat';
@@ -443,6 +511,8 @@ export interface PlantDraft {
 export interface AppSettings {
   /** What a pot label's link starts with. Null is the browser's own address. */
   labelAddress: string | null;
+  /** What it is like at home, in the owner's words. */
+  homeConditions: string;
 }
 
 /** Every field optional; the server reads null as "leave alone". */

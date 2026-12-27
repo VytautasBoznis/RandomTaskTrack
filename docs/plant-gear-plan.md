@@ -7,9 +7,9 @@ the status here when a chunk is done.
 |---|---|---|---|---|
 | 1 | Daily check-in and history | M | – | Done 2026-12-26 (`v0.16`) |
 | 2 | Pot labels and scanner | M | 1 | Built 2026-12-26 (`v0.17`), not tried on the tablet yet |
-| 3 | Quirks and warnings | S | – | Next |
-| 4 | Gear inventory | M | – | To do |
-| 5 | Projects | L | 4 | To do |
+| 3 | Quirks and warnings | S | – | Built 2026-12-27 (no migration), no real lookup tried yet |
+| 4 | Gear inventory | M | – | Built 2026-12-27 (`v0.18`) |
+| 5 | Projects | L | 4 | Next |
 | 6 | Wanted plants | M | 5 | To do |
 | 7 | Plant finder | L | 3, 6 | To do |
 
@@ -28,7 +28,7 @@ could I keep, what would I need for it, and do I have that already".
 - Ways to do things are visible buttons with words on them. It is a touch
   screen, so there are no tooltips.
 - Asking the AI is a job (`AiJobRunner`), and nothing is asked for twice.
-- Migrations are never edited once applied. The next version is `v0.18`.
+- Migrations are never edited once applied. The next version is `v0.19`.
 
 ## 1. Daily check-in (done)
 
@@ -102,7 +102,7 @@ plain HTTP. HTTPS is postponed (see the README), so:
 outcomes without an ID work, and a round of several pots can be done without
 going back to the list.
 
-## 3. Quirks and warnings
+## 3. Quirks and warnings (built)
 
 - **Quirks:** what is unusual about the plant, such as "folds its leaves when
   touched" or "drops petals if handled".
@@ -111,20 +111,30 @@ going back to the list.
 - Both come from the plant lookup and are shown at the top of the plant and in
   its check-in.
 - When nothing reliable is found it says "not known", never "safe".
-- They are new fields in `PlantProfile`, which is jsonb, so no migration. The
-  existing free-text `toxicity` field needs a decision: replace it or keep it
-  beside this.
+- They are new fields in `PlantProfile`, which is jsonb, so no migration.
+  They replace the free-text `toxicity`, which is no longer asked for. A plant
+  not looked up since still shows its old text in their place.
 - Plants looked up before this need one new lookup each.
+
+`PlantTraits` shows both. The daily list has only who and how badly; the plant's
+own page also says how.
+
+Still to do by hand: look up one plant known to be toxic, and check the answer.
 
 **Done when:** a known toxic plant shows who it harms and how, and a plant with
 no information says so.
 
-## 4. Gear inventory
+## 4. Gear inventory (built)
 
 - A new Gear section, not tied to plants: tools, equipment, parts and
   consumables, with quantity, location and specs in plain text ("humidifier,
   4 L, up to 70%").
-- No automatic stock counting.
+- No automatic stock counting. A consumable does have an amount and a unit (ml,
+  l, g, kg, m, pcs), kept by hand, and is marked when it runs low. Added on
+  2026-12-27, after the first version.
+- Photos of an item, such as a bag of soil or a bottle of plant food, are read by
+  the AI: what it is, what is in it, how to use it, what it suits. Also added
+  2026-12-27.
 - Something already in use for one plant still counts for another, with an
   "already used for X" warning.
 - Many items can be pasted in at once.
@@ -132,6 +142,14 @@ no information says so.
   winter".
 
 **Done when:** a list of 20 items can be pasted in and any of them found.
+
+`gear_items.used_for` is plain text and is what the "already used for X" warning
+in chunks 5 and 6 should read. "Home conditions" is `app_settings.home_conditions`.
+Nothing reads it yet, and Settings says so: drop that line when something does.
+For matching in chunk 5, `gear_items.reading` says more about an item than its
+name does, and `amount` says whether there is enough.
+
+Still to do by hand: photograph one real package and check the answer.
 
 ## 5. Projects
 

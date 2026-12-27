@@ -7,6 +7,7 @@ import Page from '../ui/Page';
 import PlantCheckIn, { needsCheckIn } from './PlantCheckIn';
 import { HealthBadge, healthOf } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
+import PlantTraits from './PlantTraits';
 import ScanButton from './ScanButton';
 import { PlantHealthStatuses } from '../types';
 import type { Plant } from '../types';
@@ -116,6 +117,8 @@ function CheckInCard({
         {health !== PlantHealthStatuses.Healthy && <HealthBadge status={health} />}
         <ChevronRight />
       </a>
+
+      <PlantTraits plant={plant} brief />
 
       <PlantCheckIn plant={plant} busy={busy} run={run} onChanged={onChanged} onReload={onReload} />
     </section>

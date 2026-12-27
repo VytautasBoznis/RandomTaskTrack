@@ -8,6 +8,7 @@ using RandomTaskTrack.Business.Operations.Auth;
 using RandomTaskTrack.Business.Operations.Chat;
 using RandomTaskTrack.Business.Operations.Domains;
 using RandomTaskTrack.Business.Operations.Finance;
+using RandomTaskTrack.Business.Operations.Gear;
 using RandomTaskTrack.Business.Operations.Learning;
 using RandomTaskTrack.Business.Operations.Notes;
 using RandomTaskTrack.Business.Operations.Plants;
@@ -16,6 +17,7 @@ using RandomTaskTrack.Business.Operations.Recurrences;
 using RandomTaskTrack.Business.Operations.Settings;
 using RandomTaskTrack.Business.Operations.Tasks;
 using RandomTaskTrack.Business.Finance.Sources;
+using RandomTaskTrack.Business.Gear;
 using RandomTaskTrack.Business.Learning;
 using RandomTaskTrack.Business.Plants;
 using RandomTaskTrack.Business.Recipes;
@@ -24,6 +26,7 @@ using RandomTaskTrack.Business.Repositories.Auth;
 using RandomTaskTrack.Business.Repositories.Chat;
 using RandomTaskTrack.Business.Repositories.Domains;
 using RandomTaskTrack.Business.Repositories.Finance;
+using RandomTaskTrack.Business.Repositories.Gear;
 using RandomTaskTrack.Business.Repositories.Jobs;
 using RandomTaskTrack.Business.Repositories.Learning;
 using RandomTaskTrack.Business.Repositories.Notes;
@@ -39,6 +42,7 @@ using RandomTaskTrack.Data.Request.Auth;
 using RandomTaskTrack.Data.Request.Chat;
 using RandomTaskTrack.Data.Request.Domains;
 using RandomTaskTrack.Data.Request.Finance;
+using RandomTaskTrack.Data.Request.Gear;
 using RandomTaskTrack.Data.Request.Learning;
 using RandomTaskTrack.Data.Request.Notes;
 using RandomTaskTrack.Data.Request.Plants;
@@ -50,6 +54,7 @@ using RandomTaskTrack.Data.Validator.Auth;
 using RandomTaskTrack.Data.Validator.Chat;
 using RandomTaskTrack.Data.Validator.Domains;
 using RandomTaskTrack.Data.Validator.Finance;
+using RandomTaskTrack.Data.Validator.Gear;
 using RandomTaskTrack.Data.Validator.Learning;
 using RandomTaskTrack.Data.Validator.Notes;
 using RandomTaskTrack.Data.Validator.Plants;
@@ -60,6 +65,7 @@ using RandomTaskTrack.Data.Validator.Tasks;
 using RandomTaskTrack.Interfaces.Ai;
 using RandomTaskTrack.Interfaces.Base;
 using RandomTaskTrack.Interfaces.Finance;
+using RandomTaskTrack.Interfaces.Gear;
 using RandomTaskTrack.Interfaces.Learning;
 using RandomTaskTrack.Interfaces.Plants;
 using RandomTaskTrack.Interfaces.Recipes;
@@ -67,6 +73,7 @@ using RandomTaskTrack.Interfaces.Repositories.Auth;
 using RandomTaskTrack.Interfaces.Repositories.Chat;
 using RandomTaskTrack.Interfaces.Repositories.Domains;
 using RandomTaskTrack.Interfaces.Repositories.Finance;
+using RandomTaskTrack.Interfaces.Repositories.Gear;
 using RandomTaskTrack.Interfaces.Repositories.Jobs;
 using RandomTaskTrack.Interfaces.Repositories.Learning;
 using RandomTaskTrack.Interfaces.Repositories.Notes;
@@ -117,6 +124,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPlantsRepository, PlantsRepository>();
         services.AddSingleton<IAiJobsRepository, AiJobsRepository>();
         services.AddScoped<ILearningRepository, LearningRepository>();
+        services.AddScoped<IGearRepository, GearRepository>();
         services.AddScoped<ISettingsRepository, SettingsRepository>();
 
         return services;
@@ -133,6 +141,7 @@ public static class ServiceCollectionExtensions
         // so an unconfigured app fails the lookup with a clear message and adds
         // the plant anyway.
         services.AddScoped<IPlantResearcher, AiPlantResearcher>();
+        services.AddScoped<IGearReader, AiGearReader>();
 
         // Somebody is standing at a pot waiting for this one.
         services.AddHttpClient(nameof(GbifSpecies), client => client.Timeout = TimeSpan.FromSeconds(5));
@@ -370,6 +379,16 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<CheckInPlantRequest>, CheckInPlantRequestValidator>();
         services.AddSingleton<IValidator<FindPlantsRequest>, FindPlantsRequestValidator>();
 
+        // Gear
+        services.AddSingleton<IValidator<GetGearRequest>, GetGearRequestValidator>();
+        services.AddSingleton<IValidator<CreateGearRequest>, CreateGearRequestValidator>();
+        services.AddSingleton<IValidator<UpdateGearItemRequest>, UpdateGearItemRequestValidator>();
+        services.AddSingleton<IValidator<DeleteGearItemRequest>, DeleteGearItemRequestValidator>();
+        services.AddSingleton<IValidator<AddGearPhotosRequest>, AddGearPhotosRequestValidator>();
+        services.AddSingleton<IValidator<ReadGearRequest>, ReadGearRequestValidator>();
+        services.AddSingleton<IValidator<GetGearPhotoRequest>, GetGearPhotoRequestValidator>();
+        services.AddSingleton<IValidator<DeleteGearPhotoRequest>, DeleteGearPhotoRequestValidator>();
+
         // Settings
         services.AddSingleton<IValidator<GetSettingsRequest>, GetSettingsRequestValidator>();
         services.AddSingleton<IValidator<UpdateSettingsRequest>, UpdateSettingsRequestValidator>();
@@ -499,6 +518,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DeletePlantHealthCheckOperation>();
         services.AddScoped<CheckInPlantOperation>();
         services.AddScoped<FindPlantsOperation>();
+
+        // Gear
+        services.AddScoped<GetGearOperation>();
+        services.AddScoped<CreateGearOperation>();
+        services.AddScoped<UpdateGearItemOperation>();
+        services.AddScoped<DeleteGearItemOperation>();
+        services.AddScoped<AddGearPhotosOperation>();
+        services.AddScoped<ReadGearOperation>();
+        services.AddScoped<GetGearPhotoOperation>();
+        services.AddScoped<DeleteGearPhotoOperation>();
 
         // Settings
         services.AddScoped<GetSettingsOperation>();

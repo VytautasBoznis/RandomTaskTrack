@@ -8,4 +8,7 @@ public class AppSettings
     /// slash. Null means the address the browser is using.
     /// </summary>
     public string? LabelAddress { get; set; }
+
+    /// <summary>What it is like at home: "19-22 °C, 35% humidity in winter".</summary>
+    public string HomeConditions { get; set; } = "";
 }

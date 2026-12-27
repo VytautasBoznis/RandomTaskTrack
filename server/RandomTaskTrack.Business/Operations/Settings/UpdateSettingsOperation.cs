@@ -36,6 +36,8 @@ public class UpdateSettingsOperation : BaseOperation<UpdateSettingsRequest, Upda
             settings.LabelAddress = address == "" ? null : address;
         }
 
+        settings.HomeConditions = request.HomeConditions?.Trim() ?? settings.HomeConditions;
+
         await _settingsRepository.UpdateAsync(settings, unitOfWork);
 
         return new UpdateSettingsResponse { Settings = settings };
