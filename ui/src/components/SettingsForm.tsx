@@ -10,6 +10,7 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
   const { busy, run } = useBusy(fail, () => setError(null));
   const [address, setAddress] = useState<string | null>(null);
   const [conditions, setConditions] = useState('');
+  const [country, setCountry] = useState('');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -17,6 +18,7 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
       .then((settings) => {
         setAddress(settings.labelAddress ?? '');
         setConditions(settings.homeConditions);
+        setCountry(settings.country);
       })
       .catch(fail);
   }, [fail]);
@@ -26,10 +28,11 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
     setSaved(false);
 
     run('save', async () => {
-      const settings = await updateSettings({ labelAddress: address ?? '', homeConditions: conditions });
+      const settings = await updateSettings({ labelAddress: address ?? '', homeConditions: conditions, country });
 
       setAddress(settings.labelAddress ?? '');
       setConditions(settings.homeConditions);
+      setCountry(settings.country);
       setSaved(true);
     });
   };
@@ -74,7 +77,21 @@ export default function SettingsForm({ onUnauthorized }: { onUnauthorized: () =>
             maxLength={1000}
             placeholder="19–22 °C, 35% humidity in winter"
           />
-          <small>The AI takes this into account when it works out what a project needs.</small>
+          <small>The AI takes this into account when it works out what a project or a plant needs, and when it finds you plants.</small>
+        </label>
+
+        <label>
+          Country
+          <input
+            value={country}
+            onChange={(e) => {
+              setCountry(e.target.value);
+              setSaved(false);
+            }}
+            required
+            maxLength={100}
+          />
+          <small>Where you buy plants. It decides how hard one is to get, and which are restricted.</small>
         </label>
 
         <div className="actions">

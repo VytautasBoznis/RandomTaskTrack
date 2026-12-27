@@ -30,6 +30,10 @@ internal static class PlantMapper
 
     public static string Serialize(PlantHealthAnalysis analysis) => JsonSerializer.Serialize(analysis, Options);
 
+    public static string Serialize(PlantSuggestion suggestion) => JsonSerializer.Serialize(suggestion, Options);
+
+    public static PlantSuggestion? SuggestionOf(Plant plant) => Deserialize<PlantSuggestion>(plant.Suggestion);
+
     /// <summary>The task/recurrence payload for a plant. Copied onto every
     /// instance the schedule spawns, which is what makes the link stick.</summary>
     public static string PayloadFor(Guid plantId, string careTitle) =>
@@ -79,6 +83,7 @@ internal static class PlantMapper
         NeedsSummary = plant.NeedsSummary,
         NeedsAskedAt = plant.NeedsAskedAt,
         NeedsModel = plant.NeedsModel,
+        Suggestion = SuggestionOf(plant),
         CreatedAt = plant.CreatedAt,
         UpdatedAt = plant.UpdatedAt
     };

@@ -339,10 +339,11 @@ export interface Project extends ProjectDraft {
 
 // ── Plants ───────────────────────────────────────────────────────────────────
 
-/** PlantKind: 1 a plant you have, 2 a seed packet not sown yet, 3 a plant you want. */
-export type PlantKind = 1 | 2 | 3;
+/** PlantKind: 1 a plant you have, 2 a seed packet not sown yet, 3 a plant you want,
+ *  4 one the finder came up with. */
+export type PlantKind = 1 | 2 | 3 | 4;
 
-export const PlantKinds = { Plant: 1, SeedPacket: 2, Wanted: 3 } as const;
+export const PlantKinds = { Plant: 1, SeedPacket: 2, Wanted: 3, Candidate: 4 } as const;
 
 /** One line of the suggested care schedule, and what turns into a recurrence. */
 export interface PlantCareTask {
@@ -390,6 +391,18 @@ export interface PlantHarm {
   how: string;
 }
 
+export interface PlantWarnings {
+  cats: PlantHarm;
+  dogs: PlantHarm;
+  people: PlantHarm;
+}
+
+/** How hard it is to get one, in the country in Settings. */
+export interface PlantAvailability {
+  level: 'easy' | 'medium' | 'hard' | 'theoretical';
+  reason: string;
+}
+
 export interface PlantProfile {
   speciesCommon: string | null;
   speciesLatin: string | null;
@@ -406,13 +419,30 @@ export interface PlantProfile {
   repotting: string;
   quirks: string[];
   /** Null until the plant is looked up again, for one from before these. */
-  warnings: { cats: PlantHarm; dogs: PlantHarm; people: PlantHarm } | null;
+  warnings: PlantWarnings | null;
   /** What such a plant has instead of warnings. */
   toxicity: string;
+  /** Only for a plant that was not there yet when it was looked up. */
+  availability: PlantAvailability | null;
+  /** What the rule is for an invasive or restricted one, and how it spreads. */
+  restriction: string;
   commonProblems: string[];
   careTasks: PlantCareTask[];
   /** Seed packets only. */
   sowing: PlantSowing | null;
+}
+
+/** What the finder knew before anybody looked closer. */
+export interface PlantSuggestion {
+  why: string;
+  warnings: PlantWarnings;
+  facts: {
+    /** What it was called before, empty when that has not changed. */
+    oldName: string;
+    nameUnknown: boolean;
+    /** One line per plant database that knows it. */
+    found: string[];
+  };
 }
 
 /** PlantHealthStatus on the server. */
@@ -473,6 +503,7 @@ export type AiJobKind =
   | 'plant-photo'
   | 'plant-diagnosis'
   | 'plant-needs'
+  | 'plant-search'
   | 'gear-reading'
   | 'project-needs'
   | 'learning-plan'
@@ -483,7 +514,7 @@ export type AiJobKind =
 export interface AiJob {
   id: string;
   kind: AiJobKind;
-  /** The plant, photo, health check, gear, project, goal, credential or conversation. */
+  /** The plant, photo, health check, plant search, gear, project, goal, credential or conversation. */
   targetId: string;
   status: (typeof AiJobStatuses)[keyof typeof AiJobStatuses];
   result: unknown;
@@ -533,8 +564,21 @@ export interface Plant {
   /** Null until somebody has asked and the AI has answered. */
   needsAskedAt: string | null;
   needsModel: string | null;
+  /** Null unless the finder came up with it. */
+  suggestion: PlantSuggestion | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One question to the plant finder. */
+export interface PlantSearch {
+  id: string;
+  query: string;
+  /** Null until the AI has answered. */
+  askedAt: string | null;
+  model: string | null;
+  /** Best first, and whatever became of them since. */
+  plants: Plant[];
 }
 
 /** What the add form sends. The lookup runs on the photo and the description. */
@@ -558,6 +602,8 @@ export interface AppSettings {
   labelAddress: string | null;
   /** What it is like at home, in the owner's words. */
   homeConditions: string;
+  /** Where plants are bought. */
+  country: string;
 }
 
 /** Every field optional; the server reads null as "leave alone". */

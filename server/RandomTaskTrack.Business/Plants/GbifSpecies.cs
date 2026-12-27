@@ -20,7 +20,7 @@ public class GbifSpecies
     private readonly ILogger<GbifSpecies> _logger;
 
     /// <summary>What it answered, including that it does not know. Failures are not kept.</summary>
-    private readonly ConcurrentDictionary<string, long?> _known = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, GbifName> _known = new(StringComparer.OrdinalIgnoreCase);
 
     public GbifSpecies(IHttpClientFactory httpClientFactory, ILogger<GbifSpecies> logger)
     {
@@ -29,9 +29,12 @@ public class GbifSpecies
     }
 
     /// <summary>Null when it does not know the name, or did not answer.</summary>
-    public async Task<long?> FindKeyAsync(string latinName)
+    public async Task<long?> FindKeyAsync(string latinName) => (await FindAsync(latinName))?.Key;
+
+    /// <summary>Null when it did not answer.</summary>
+    public async Task<GbifName?> FindAsync(string latinName)
     {
-        if (_known.TryGetValue(latinName, out long? known))
+        if (_known.TryGetValue(latinName, out GbifName? known))
         {
             return known;
         }
@@ -43,11 +46,18 @@ public class GbifSpecies
             await using Stream stream = await client.GetStreamAsync(MatchUrl + Uri.EscapeDataString(latinName));
             using JsonDocument document = await JsonDocument.ParseAsync(stream);
 
-            long? key = document.RootElement.TryGetProperty("speciesKey", out JsonElement value) ? value.GetInt64() : null;
+            JsonElement root = document.RootElement;
+            string Text(string property) => root.TryGetProperty(property, out JsonElement text) ? text.GetString() ?? "" : "";
 
-            _known[latinName] = key;
+            var name = new GbifName(
+                root.TryGetProperty("speciesKey", out JsonElement value) ? value.GetInt64() : null,
+                Text("canonicalName"),
+                Text("species"),
+                Text("status") == "SYNONYM");
 
-            return key;
+            _known[latinName] = name;
+
+            return name;
         }
         catch (Exception ex)
         {
@@ -58,3 +68,10 @@ public class GbifSpecies
         }
     }
 }
+
+/// <summary>What a name is to GBIF.</summary>
+/// <param name="Key">The species. Null when it does not know the name.</param>
+/// <param name="Name">The name it recognised, without a variety.</param>
+/// <param name="Species">What that species is called today.</param>
+/// <param name="IsOld">Whether it is an old name for it.</param>
+public record GbifName(long? Key, string Name, string Species, bool IsOld);

@@ -11,7 +11,7 @@ the status here when a chunk is done.
 | 4 | Gear inventory | M | – | Built 2026-12-27 (`v0.18`) |
 | 5 | Projects | L | 4 | Built 2026-12-27 (`v0.19`), no real answer tried yet |
 | 6 | Wanted plants | M | 5 | Built 2026-12-27 (`v0.20`), no real answer tried yet |
-| 7 | Plant finder | L | 3, 6 | Next |
+| 7 | Plant finder | L | 3, 6 | Built 2026-12-27 (`v0.21`), no real answer tried yet |
 
 ## What this is for
 
@@ -28,7 +28,7 @@ could I keep, what would I need for it, and do I have that already".
 - Ways to do things are visible buttons with words on them. It is a touch
   screen, so there are no tooltips.
 - Asking the AI is a job (`AiJobRunner`), and nothing is asked for twice.
-- Migrations are never edited once applied. The next version is `v0.21`.
+- Migrations are never edited once applied. The next version is `v0.22`.
 
 ## 1. Daily check-in (done)
 
@@ -207,7 +207,7 @@ For chunk 7: "Add to wanted" is `POST /api/plants` with `kind = 3`. It takes a L
 name, which the lookup keeps. `INeedsFinder.FindForPlantAsync` takes a `PlantDto`,
 which does not have to be saved yet.
 
-## 7. Plant finder
+## 7. Plant finder (built)
 
 Describe what you want ("low light, safe for cats, trailing") and get candidates,
 each with quirks, warnings, availability, what you would still need, and an "Add
@@ -246,8 +246,25 @@ Invasive or restricted plants get one line: what the rule is, and how it spreads
 **Done when:** a search leads to a wanted plant and then an owned one without
 anything being typed again.
 
+"Find new" is the fourth view under Plants. How it is built is in the README, under
+"Things worth knowing". Decided while building:
+
+- What it finds is a fourth kind in `plant_plants`, rather than adding through
+  `POST /api/plants` as planned. That would have looked the plant up a second time.
+- Opening a plant is a button, "Look closer", because it costs two answers. "Add to
+  wanted" works without it, and then looks the plant up like any other.
+- Perenual says "poisonous" without saying how badly. When the AI had "none" or
+  "unknown", that becomes "harmful".
+- Hand-added wanted plants get availability and restrictions too, on their next
+  lookup.
+- Both database keys are optional. Without them only GBIF is asked.
+
+Still to do by hand: get the two keys, check the country in Settings, do one real
+search, look closer at one plant, and compare its poison warnings with the ASPCA
+list. Perenual and Open Plantbook have only been tested with made-up replies.
+
 ## Still open
 
 - Which tablet and browser is used. It matters for the scanner in chunk 2.
-- An Open Plantbook account, before chunk 7.
+- A Perenual key and an Open Plantbook account (`PERENUAL_KEY`, `PLANTBOOK_KEY`).
 - HTTPS, whenever a live scanner is worth it.

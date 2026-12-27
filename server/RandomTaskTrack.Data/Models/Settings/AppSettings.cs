@@ -11,4 +11,7 @@ public class AppSettings
 
     /// <summary>What it is like at home: "19-22 °C, 35% humidity in winter".</summary>
     public string HomeConditions { get; set; } = "";
+
+    /// <summary>Where plants are bought. Decides how hard one is to get.</summary>
+    public string Country { get; set; } = "";
 }

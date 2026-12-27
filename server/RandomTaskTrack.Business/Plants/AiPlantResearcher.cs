@@ -35,6 +35,13 @@ public class AiPlantResearcher : IPlantResearcher
     /// JSON alone gets spent before the JSON starts.</summary>
     private const int MaxTokens = 8000;
 
+    /// <summary>For the longer questions of the finder. A ceiling costs nothing until
+    /// it is reached.</summary>
+    private const int FinderMaxTokens = 16000;
+
+    /// <summary>More than the prompt asks for would be a list to scroll, not a choice.</summary>
+    private const int MaxCandidates = 8;
+
     /// <summary>A stage read is two fields, but the thinking in front of them
     /// comes out of the same ceiling. At 500 it was spent before the answer
     /// began, and the photo stayed unlabelled.</summary>
@@ -71,10 +78,17 @@ public class AiPlantResearcher : IPlantResearcher
     /// <summary>Three years, matching CreateSowingPlanRequestValidator.</summary>
     private const int MaxDayOffset = 1095;
 
+    private static readonly string[] AvailabilityLevels = ["easy", "medium", "hard", "theoretical"];
+
     /// <summary>Unknown is not on it: anything that is not one of these is.</summary>
     private static readonly string[] Severities = ["none", "mild", "serious", "deadly"];
 
-    private const string SharedRules = """
+    private const string WarningRules = """
+        - `warnings`: always answer for cats, dogs and people, children included. `how` says how the harm happens (eaten, sap on skin, spines, pollen) and what it does. `severity` is the worst it realistically does: "mild" passes by itself, "serious" needs a vet or a doctor, "deadly" can kill.
+        - Check `warnings` against a published source for the species, such as the ASPCA list or a poison centre. Use "none" only when such a source says it is harmless to that one. When you find nothing reliable, or cannot tell which plant it is and the candidates differ, use "unknown". Never read an absence of reports as harmless. When sources disagree, give the more cautious answer and say in `how` that they disagree.
+        """;
+
+    private const string SharedRules = $$"""
         Reply with a single JSON object and nothing else. No prose before or after it, no code fences.
 
         Rules:
@@ -86,8 +100,7 @@ public class AiPlantResearcher : IPlantResearcher
         - Where the plant lives changes the answer — a north window is not a south one. Use the location you are given.
         - Leave a field as an empty string when you genuinely have nothing useful to say. Do not pad it.
         - `quirks`: up to three things that are unusual about this plant and that its owner would notice or should know when handling it, a few words each: "Folds its leaves when touched", "Drops its petals if handled". Not care advice, and nothing about poison. An empty list is a good answer for an ordinary plant.
-        - `warnings`: always answer for cats, dogs and people, children included. `how` says how the harm happens (eaten, sap on skin, spines, pollen) and what it does. `severity` is the worst it realistically does: "mild" passes by itself, "serious" needs a vet or a doctor, "deadly" can kill.
-        - Check `warnings` against a published source for the species, such as the ASPCA list or a poison centre. Use "none" only when such a source says it is harmless to that one. When you find nothing reliable, or cannot tell which plant it is and the candidates differ, use "unknown". Never read an absence of reports as harmless. When sources disagree, give the more cautious answer and say in `how` that they disagree.
+        {{WarningRules}}
         """;
 
     private const string PlantPrompt = $$"""
@@ -123,6 +136,55 @@ public class AiPlantResearcher : IPlantResearcher
         `careTasks` is the actual schedule: two to five entries, watering first, each a real recurring job with a realistic interval in days. Put seasonal adjustments in `notes` rather than inventing a second task for winter.
 
         {{SharedRules}}
+        """;
+
+    /// <summary>For one that is not there yet: how to get it, and what to know first.</summary>
+    private const string WantedPrompt = $$"""
+        {{PlantPrompt}}
+
+        The person does not have this plant yet. Add these keys to the object:
+
+        {
+          "availability": {"level": "easy | medium | hard | theoretical", "reason": "Every garden centre has it, from spring to autumn."},
+          "restriction": ""
+        }
+
+        - `availability` is how hard it is to get one in the country you are given, and why. "easy": a grown plant from a local shop or market. "medium": seeds only, or an ordinary online order. "hard": specialist sellers, import paperwork, rarely in stock. "theoretical": no realistic way to get one. Search the web when you are not sure.
+        - `restriction` is for a plant that is invasive or restricted there, or in the EU. One line: what the rule is, and how the plant spreads (seed, root fragments, cuttings), so it is clear what to contain. Otherwise an empty string. It is there to be known about. Do not argue against the plant, and do not let it change anything else in your answer.
+        - You may be given what plant databases say. Check your answer against it. When a database disagrees with you about poison, give the more cautious answer. When it says the name is unknown, make sure that the plant exists before you describe it, and set `confidence` accordingly.
+        """;
+
+    private const string FinderPrompt = $$"""
+        Someone describes the kind of plant they would like at home. You come up with 5 to 8 different plants that fit, the best fit first.
+
+        Reply with a single JSON object and nothing else. No prose before or after it, no code fences. Use these keys exactly:
+
+        {
+          "candidates": [
+            {
+              "name": "Spider plant",
+              "latinName": "Chlorophytum comosum",
+              "why": "Trails from a shelf and puts up with a north window. Browns at the tips in dry air.",
+              "warnings": {
+                "cats": {"severity": "none | mild | serious | deadly | unknown", "how": "Eaten: may vomit."},
+                "dogs": {"severity": "", "how": ""},
+                "people": {"severity": "", "how": ""}
+              }
+            }
+          ]
+        }
+
+        Rules:
+
+        - Every plant has to meet everything they ask for. When few do, give fewer. When one only nearly does, say in `why` what it does not meet.
+        - Offer variety: not three colours of one species, unless they ask for that.
+        - Take what it is like at home into account, but their own words come first.
+        - Leave out what they have or want already.
+        - Never leave a plant out, move it down or warn against it because it is invasive, restricted or hard to get. That gets looked at later, and it is theirs to decide.
+        - `latinName` is the full botanical name, with the cultivar when you mean one: "Monstera deliciosa 'Thai Constellation'". Only plants you are sure exist.
+        - `why` is one or two short sentences: how it fits what they asked for, and its main drawback. This is read on a wall tablet, standing up. Metric units, Celsius.
+        - Search the web when they ask for something you have to look up, such as safety for a pet.
+        {{WarningRules}}
         """;
 
     private const string SeedPrompt = $$"""
@@ -244,11 +306,12 @@ public class AiPlantResearcher : IPlantResearcher
     public async Task<PlantResearchResult> ResearchAsync(PlantResearchQuestion question, CancellationToken cancellationToken)
     {
         bool isSeed = question.Kind == PlantKind.SeedPacket;
+        bool isWanted = IsWanted(question.Kind);
 
         var request = new AiRequest
         {
-            SystemPrompt = isSeed ? SeedPrompt : PlantPrompt,
-            MaxTokens = MaxTokens,
+            SystemPrompt = isSeed ? SeedPrompt : isWanted ? WantedPrompt : PlantPrompt,
+            MaxTokens = isWanted ? FinderMaxTokens : MaxTokens,
             AllowWebSearch = true,
             Messages = [BuildQuestion(question)]
         };
@@ -260,15 +323,55 @@ public class AiPlantResearcher : IPlantResearcher
         profile.Confidence = profile.Confidence.Trim().ToLowerInvariant();
         profile.CareTasks = CleanCareTasks(profile.CareTasks);
         profile.Quirks = (profile.Quirks ?? []).Select(Tidy).Where(quirk => quirk != "").Take(MaxQuirks).ToList();
-        profile.Warnings = new PlantWarnings
-        {
-            Cats = Clean(profile.Warnings?.Cats),
-            Dogs = Clean(profile.Warnings?.Dogs),
-            People = Clean(profile.Warnings?.People)
-        };
+        profile.Warnings = Clean(profile.Warnings);
+        profile.Availability = isWanted ? Clean(profile.Availability) : null;
+        profile.Restriction = isWanted ? Tidy(profile.Restriction) : "";
         profile.Sowing = isSeed ? CleanSowing(profile.Sowing) : null;
 
         return new PlantResearchResult { Profile = profile, Model = response.Model };
+    }
+
+    public async Task<PlantSearchResult> SuggestAsync(PlantSearchQuestion question, CancellationToken cancellationToken)
+    {
+        var builder = new StringBuilder();
+
+        builder.AppendLine($"I am looking for: {question.Query}");
+
+        AppendIfAny(builder, "What it is like at home", question.HomeConditions);
+        AppendIfAny(builder, "I live in", question.Country);
+        AppendList(builder, "I have or want these already:", question.Known);
+
+        var request = new AiRequest
+        {
+            SystemPrompt = FinderPrompt,
+            MaxTokens = FinderMaxTokens,
+            AllowWebSearch = true,
+            Messages = [AiMessage.FromUser(builder.ToString())]
+        };
+
+        AiResponse response = await CompleteAsync(request, cancellationToken);
+
+        List<PlantCandidate> candidates = (Parse<PlantSearchResult>(response.Content).Candidates ?? [])
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Name) && !string.IsNullOrWhiteSpace(candidate.LatinName))
+            .Take(MaxCandidates)
+            .Select(candidate => new PlantCandidate
+            {
+                Name = candidate.Name.Trim(),
+                LatinName = candidate.LatinName.Trim(),
+                Why = Tidy(candidate.Why),
+                Warnings = Clean(candidate.Warnings)
+            })
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            throw new AiProviderException(
+                "The AI came up with no plants for that.",
+                ExceptionCodes.PLANT_RESEARCH_FAILED,
+                "Try again, or ask for a little less at once.");
+        }
+
+        return new PlantSearchResult { Candidates = candidates, Model = response.Model };
     }
 
     public async Task<PlantStageRead> ReadStageAsync(Plant what, AiImage image, CancellationToken cancellationToken)
@@ -352,7 +455,7 @@ public class AiPlantResearcher : IPlantResearcher
         builder.AppendLine(question.Kind switch
         {
             PlantKind.SeedPacket => "This is a seed packet I have not sown yet.",
-            PlantKind.Wanted => "This is a plant I want to get. I do not have it yet.",
+            PlantKind.Wanted or PlantKind.Candidate => "This is a plant I want to get. I do not have it yet.",
             _ => "This is a plant I have."
         });
 
@@ -362,7 +465,7 @@ public class AiPlantResearcher : IPlantResearcher
 
         if (!string.IsNullOrWhiteSpace(question.Location))
         {
-            builder.AppendLine($"{(question.Kind == PlantKind.Wanted ? "Where it would live" : "Where it lives")}: {question.Location}");
+            builder.AppendLine($"{(IsWanted(question.Kind) ? "Where it would live" : "Where it lives")}: {question.Location}");
         }
 
         // Falls back to the name when there is nothing else — for "Monstera" in
@@ -372,10 +475,25 @@ public class AiPlantResearcher : IPlantResearcher
             ? "That is all I can tell you about it."
             : $"What I know about it: {question.Description}");
 
+        if (IsWanted(question.Kind))
+        {
+            AppendIfAny(builder, "Where I would buy it", question.Country);
+        }
+
+        if (question.Facts is { } facts)
+        {
+            AppendIfAny(builder, "It used to be called", facts.OldName);
+            AppendList(builder, "What plant databases say about it:",
+                facts.NameUnknown ? [.. facts.Found, "GBIF: does not know this name."] : facts.Found);
+        }
+
         return question.Image is null
             ? AiMessage.FromUser(builder.ToString())
             : AiMessage.FromUser(builder.ToString(), [question.Image]);
     }
+
+    /// <summary>Not there yet, whether they have decided on it or not.</summary>
+    private static bool IsWanted(PlantKind kind) => kind is PlantKind.Wanted or PlantKind.Candidate;
 
     private static string DescribeForStage(Plant what)
     {
@@ -577,6 +695,23 @@ public class AiPlantResearcher : IPlantResearcher
             .ToList(),
         Avoid = (analysis.Avoid ?? []).Where(line => !string.IsNullOrWhiteSpace(line)).ToList()
     };
+
+    private static PlantWarnings Clean(PlantWarnings? warnings) => new()
+    {
+        Cats = Clean(warnings?.Cats),
+        Dogs = Clean(warnings?.Dogs),
+        People = Clean(warnings?.People)
+    };
+
+    /// <summary>Null when it is not one of the four: then nothing is known about it.</summary>
+    private static PlantAvailability? Clean(PlantAvailability? availability)
+    {
+        string level = Tidy(availability?.Level).ToLowerInvariant();
+
+        return AvailabilityLevels.Contains(level)
+            ? new PlantAvailability { Level = level, Reason = Tidy(availability?.Reason) }
+            : null;
+    }
 
     /// <summary>An answer that is missing or unreadable is "unknown", never "none".</summary>
     private static PlantHarm Clean(PlantHarm? harm)

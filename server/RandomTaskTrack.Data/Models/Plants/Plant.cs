@@ -6,7 +6,7 @@ public class Plant
 {
     public Guid Id { get; set; }
 
-    /// <summary>A plant you have, a seed packet you have not sown yet, or a plant you want.</summary>
+    /// <summary>A plant you have, a seed packet you have not sown yet, a plant you want, or one the finder came up with.</summary>
     public PlantKind Kind { get; set; } = PlantKind.Plant;
 
     /// <summary>What the user calls it, not the species. "The big one in the hall".</summary>
@@ -41,6 +41,12 @@ public class Plant
 
     public DateTime? NeedsAskedAt { get; set; }
     public string? NeedsModel { get; set; }
+
+    /// <summary>The finder's search it came from. Stays once it is wanted.</summary>
+    public Guid? SearchId { get; set; }
+
+    /// <summary>Raw jsonb. Shaped like PlantSuggestion, null unless the finder came up with it.</summary>
+    public string? Suggestion { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

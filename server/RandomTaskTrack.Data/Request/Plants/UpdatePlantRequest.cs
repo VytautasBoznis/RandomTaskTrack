@@ -9,7 +9,8 @@ public class UpdatePlantRequest : AuthenticatedRequest
     public Guid Id { get; set; }
 
     /// <summary>Send Plant for a packet that has come up, or a wanted plant that is
-    /// there now. Its photos, tasks, needs and profile all stay where they are.</summary>
+    /// there now, Wanted for one the finder came up with. Its photos, tasks, needs and
+    /// profile all stay where they are.</summary>
     public PlantKind? Kind { get; set; }
 
     public string? Name { get; set; }

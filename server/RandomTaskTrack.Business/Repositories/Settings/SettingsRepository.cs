@@ -11,7 +11,7 @@ public class SettingsRepository : ISettingsRepository
     public async Task<AppSettings> GetAsync(IUnitOfWork unitOfWork)
     {
         return await unitOfWork.Connection.QuerySingleAsync<AppSettings>(
-            "SELECT label_address, home_conditions FROM tracker.app_settings",
+            "SELECT label_address, home_conditions, country FROM tracker.app_settings",
             transaction: unitOfWork.Transaction);
     }
 
@@ -21,6 +21,7 @@ public class SettingsRepository : ISettingsRepository
             @"UPDATE tracker.app_settings
               SET label_address   = @LabelAddress,
                   home_conditions = @HomeConditions,
+                  country         = @Country,
                   updated_at      = now()",
             settings,
             unitOfWork.Transaction);

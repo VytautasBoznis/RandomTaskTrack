@@ -43,6 +43,13 @@ public class PlantProfile
     /// here so a plant not looked up since keeps the warning it has.</summary>
     public string Toxicity { get; set; } = "";
 
+    /// <summary>Only asked for a plant that is not there yet.</summary>
+    public PlantAvailability? Availability { get; set; }
+
+    /// <summary>For an invasive or restricted plant: what the rule is, and how it
+    /// spreads. To know about, never a reason to rate it lower.</summary>
+    public string Restriction { get; set; } = "";
+
     /// <summary>"Yellow lower leaves usually means overwatering" — one line each.</summary>
     public List<string> CommonProblems { get; set; } = new();
 

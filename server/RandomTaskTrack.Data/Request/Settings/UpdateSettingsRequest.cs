@@ -9,4 +9,7 @@ public class UpdateSettingsRequest : AuthenticatedRequest
 
     /// <summary>Null leaves it alone.</summary>
     public string? HomeConditions { get; set; }
+
+    /// <summary>Null leaves it alone.</summary>
+    public string? Country { get; set; }
 }

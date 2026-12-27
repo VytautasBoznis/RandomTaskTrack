@@ -22,6 +22,7 @@ import { careTitleOf } from '../tasks';
 import { confirmFirst } from '../ui/confirm';
 import { FormSheet } from '../ui/Sheet';
 import NeedsList from './NeedsList';
+import PlantAvailability from './PlantAvailability';
 import PlantCheckIn, { CheckInHistory, dueNow, needsCheckIn } from './PlantCheckIn';
 import PlantHealth, { HealthBadge, healthOf, type HealthEntry } from './PlantHealth';
 import PlantPhotoImg from './PlantPhotoImg';
@@ -336,6 +337,8 @@ export default function PlantCard({
       )}
 
       <PlantTraits plant={plant} />
+
+      <PlantAvailability plant={plant} />
 
       {wanted && needs}
 

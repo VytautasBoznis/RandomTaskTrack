@@ -20,7 +20,7 @@ const SEVERITIES: Record<PlantHarm['severity'], { label: string; className: stri
  */
 export default function PlantTraits({ plant, brief = false }: { plant: Plant; brief?: boolean }) {
   const quirks = plant.profile?.quirks ?? [];
-  const warnings = plant.profile?.warnings ?? null;
+  const warnings = (plant.profile ? plant.profile.warnings : plant.suggestion?.warnings) ?? null;
   const known = warnings !== null && WHO.some(({ key }) => warnings[key].severity !== 'unknown');
 
   return (

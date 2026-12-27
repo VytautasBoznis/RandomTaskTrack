@@ -22,6 +22,7 @@ import Gear from './components/Gear';
 import LearningPaths from './components/LearningPaths';
 import Notes from './components/Notes';
 import PlantCheckIns from './components/PlantCheckIns';
+import PlantFinder from './components/PlantFinder';
 import PlantLabels from './components/PlantLabels';
 import Plants from './components/Plants';
 import Projects from './components/Projects';
@@ -81,6 +82,7 @@ export const SECTIONS: Section[] = [
       { id: 'all', label: 'All', component: Plants },
       { id: 'checkin', label: 'Check-in', component: PlantCheckIns },
       { id: 'labels', label: 'Labels', component: PlantLabels },
+      { id: 'find', label: 'Find new', component: PlantFinder },
     ],
   },
   {

@@ -37,6 +37,7 @@ public class UpdateSettingsOperation : BaseOperation<UpdateSettingsRequest, Upda
         }
 
         settings.HomeConditions = request.HomeConditions?.Trim() ?? settings.HomeConditions;
+        settings.Country = request.Country?.Trim() ?? settings.Country;
 
         await _settingsRepository.UpdateAsync(settings, unitOfWork);
 

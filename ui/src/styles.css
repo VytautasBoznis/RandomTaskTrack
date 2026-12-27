@@ -1473,6 +1473,31 @@ details[open] > summary::before {
   flex-wrap: wrap;
 }
 
+/* What the finder came up with, to be compared one under the other. */
+.candidates {
+  display: grid;
+  gap: var(--gap);
+}
+
+.candidate {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+}
+
+.candidate h3 {
+  color: var(--text);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.candidate h3 .badge {
+  margin-left: 8px;
+}
+
 /* Several plants could be the one on a label. */
 .choices {
   display: grid;

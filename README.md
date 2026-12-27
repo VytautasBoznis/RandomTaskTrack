@@ -31,13 +31,17 @@ search. It is billed per search on top of tokens; set it false for a key whose
 organisation has not enabled the tool, and the lookup answers from what the
 model already knows.
 
+`PERENUAL_KEY` and `PLANTBOOK_KEY` are optional too. The plant finder checks
+poison against Perenual and gets its numbers from Open Plantbook, and leaves out
+the one that has no key.
+
 ### UI
 
 ```bash
 cd ui && npm install && npm run dev   # :3000, proxies /api to :5080
 ```
 
-A rail of sections, each with one to three views, at `#/section/view/item`, so
+A rail of sections, each with one to four views, at `#/section/view/item`, so
 Back and reload keep your place. Lists open beside what is picked, or one at a
 time where there is no room for both. Forms open in a side sheet.
 
@@ -106,6 +110,11 @@ Jenkinsfile   build → push → deploy
 | POST | `/api/plants/health/{id}/diagnosis` | *job* — ask the AI what is wrong and how to fix it |
 | POST | `/api/plants/health/{id}/plan` | put chosen treatment steps on the board as dated tasks, once |
 | DELETE | `/api/plants/health/{id}` | the entry and its photos; tasks already on the board stay |
+| GET | `/api/plant-searches` | the plant finder: every search with the plants it came up with |
+| POST | `/api/plant-searches` | say what kind of plant you would like, and start looking (*job*) |
+| POST | `/api/plant-searches/{id}/answer` | *job* — try again, for a search that failed |
+| POST | `/api/plant-searches/plants/{id}/check` | *job* — look closer at one of them: the lookup, and what it takes |
+| DELETE | `/api/plant-searches/{id}` | the search and what it found, except for what is wanted or owned by now |
 | GET | `/api/finance/overview` | accounts, cash, deposits, positions, flows, debts, targets — one call |
 | GET | `/api/finance/projection` | the monthly series; `months`, `historyMonths`, `stockGrowth` |
 | POST | `/api/finance/prices/refresh` | pull share prices and FX rates |
@@ -138,7 +147,7 @@ Jenkinsfile   build → push → deploy
 | POST | `/api/projects/{id}/needs` | *job* — ask again; what the owner said about the list survives it |
 | PUT | `/api/projects/needs/{id}` | say which gear covers a need, that the match is wrong, or that it is not needed |
 | POST | `/api/projects/needs/{id}/gear` | "got it": add the item to the gear and match it, both or neither |
-| GET/PUT | `/api/settings` | the household's settings: the address on pot labels, and what it is like at home |
+| GET/PUT | `/api/settings` | the household's settings: the address on pot labels, what it is like at home, and the country plants are bought in |
 | POST | `/api/chat/messages` | *job* — one agent turn; 409 while the previous one is still running |
 | GET | `/api/chat/conversations`, `/api/chat/conversations/{id}` | |
 | GET | `/api/jobs/{id}` | whether the AI has answered: running, done with the result, or failed with the reason |
@@ -372,6 +381,25 @@ should move the whole chain a fortnight.
 switches check-ins on. Until then there is no pot, so it has no check-in, health
 log, schedule or label. A pot label with an unknown ID can still lead to one of the
 same species, because that is most likely the plant that was just bought.
+
+**And so is a plant the finder came up with**, with `kind = 4`. "Add to wanted" is
+one more UPDATE, so whatever was looked up and paid for by then stays, corrections
+to its needs included. `PlantsRepository.GetAllAsync` leaves kind 4 out, which is
+what keeps suggestions off the list, the labels and everything else. `search_id`
+stays after that, so a search can still show what became of its plants.
+
+The finder asks in two steps, because the second is the expensive one. A search is
+one answer from the AI for all the plants, checked by `PlantDatabases`. "Look
+closer" is two more for a single plant: the lookup and "what am I missing?", the
+same as for any wanted plant. Each saves its own answer, so when the second fails
+only that one is asked for again. It runs as a `plant-lookup` job, so adding the
+plant meanwhile joins it rather than looking it up twice.
+
+GBIF renames a plant that goes by an old name and keeps the old one beside it, since
+that is what shops use. Perenual only says whether something is poisonous, not how
+badly. `PlantSafety` compares that with the AI's answer, in code rather than in the
+prompt: the more cautious one counts, and it says so when they disagree. "Not
+poisonous" there never turns an "unknown" into safe.
 
 The profile is stored as one jsonb blob rather than fifteen columns, for the
 reason `recipe_recipes.ingredients` is: the UI renders it, nothing queries it,

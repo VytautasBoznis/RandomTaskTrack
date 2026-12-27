@@ -8,6 +8,7 @@ namespace RandomTaskTrack.Interfaces.Repositories.Plants;
 
 public interface IPlantsRepository
 {
+    /// <summary>Without what the finder came up with: see GetFoundAsync.</summary>
     Task<List<Plant>> GetAllAsync(IUnitOfWork unitOfWork);
     Task<Plant?> GetByIdAsync(Guid id, IUnitOfWork unitOfWork);
     Task CreateAsync(Plant plant, IUnitOfWork unitOfWork);
@@ -21,6 +22,24 @@ public interface IPlantsRepository
     Task SaveProfileAsync(Plant plant, IUnitOfWork unitOfWork);
 
     Task<bool> DeleteAsync(Guid id, IUnitOfWork unitOfWork);
+
+    // ── The finder ───────────────────────────────────────────────────────────
+
+    /// <summary>Newest first.</summary>
+    Task<List<PlantSearch>> GetSearchesAsync(IUnitOfWork unitOfWork);
+
+    Task<PlantSearch?> GetSearchAsync(Guid id, IUnitOfWork unitOfWork);
+
+    /// <summary>What the searches came up with, best first, whatever became of it.</summary>
+    Task<List<Plant>> GetFoundAsync(Guid[] searchIds, IUnitOfWork unitOfWork);
+
+    Task CreateSearchAsync(PlantSearch search, IUnitOfWork unitOfWork);
+
+    /// <summary>False when the search was deleted meanwhile.</summary>
+    Task<bool> MarkSearchAnsweredAsync(Guid id, string model, IUnitOfWork unitOfWork);
+
+    /// <summary>Takes what it came up with, except for what is wanted or owned by now.</summary>
+    Task<bool> DeleteSearchAsync(Guid id, IUnitOfWork unitOfWork);
 
     // ── Photos, which are also the stage history ─────────────────────────────
 

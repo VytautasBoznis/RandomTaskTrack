@@ -30,6 +30,7 @@ public static class ExceptionCodes
     public const string RECIPE_SOURCE_FAILED = "RECIPE_SOURCE_FAILED";
 
     public const string PLANT_NOT_FOUND = "PLANT_NOT_FOUND";
+    public const string PLANT_SEARCH_NOT_FOUND = "PLANT_SEARCH_NOT_FOUND";
     public const string PLANT_RESEARCH_FAILED = "PLANT_RESEARCH_FAILED";
     public const string PLANT_HEALTH_CHECK_NOT_FOUND = "PLANT_HEALTH_CHECK_NOT_FOUND";
     public const string PLANT_CHECKINS_OFF = "PLANT_CHECKINS_OFF";

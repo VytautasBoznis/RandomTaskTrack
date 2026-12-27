@@ -1,4 +1,5 @@
 using FluentValidation;
+using RandomTaskTrack.Data.Models.Enums;
 using RandomTaskTrack.Data.Request.Plants;
 
 namespace RandomTaskTrack.Data.Validator.Plants;
@@ -15,5 +16,8 @@ public class UpdatePlantRequestValidator : AbstractValidator<UpdatePlantRequest>
         RuleFor(x => x.Location).MaximumLength(200);
         RuleFor(x => x.Species).MaximumLength(200);
         RuleFor(x => x.LatinName).MaximumLength(200);
+
+        // Only the finder makes these.
+        RuleFor(x => x.Kind).NotEqual(PlantKind.Candidate);
     }
 }

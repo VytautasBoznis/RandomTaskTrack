@@ -106,6 +106,16 @@ spec:
                 secretKeyRef:
                   name: {{ include "randomtasktrack.secretName" . }}
                   key: recipe-api-key
+            - name: PlantDatabases__PerenualKey
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "randomtasktrack.secretName" . }}
+                  key: perenual-key
+            - name: PlantDatabases__PlantbookKey
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "randomtasktrack.secretName" . }}
+                  key: plantbook-key
             - name: Finance__BaseCurrency
               value: {{ .Values.finance.baseCurrency | quote }}
             - name: Finance__Provider

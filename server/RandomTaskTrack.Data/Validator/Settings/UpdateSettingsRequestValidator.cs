@@ -15,6 +15,7 @@ public class UpdateSettingsRequestValidator : AbstractValidator<UpdateSettingsRe
             .When(x => !string.IsNullOrWhiteSpace(x.LabelAddress));
 
         RuleFor(x => x.HomeConditions).MaximumLength(1000);
+        RuleFor(x => x.Country).NotEmpty().MaximumLength(100).When(x => x.Country is not null);
     }
 
     private static bool BeJustAnAddress(string? address) =>

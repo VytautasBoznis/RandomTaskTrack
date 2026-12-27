@@ -194,11 +194,11 @@ public class AiNeedsFinder : INeedsFinder
         return Lines(
             (plant.Kind switch
             {
-                PlantKind.Wanted => "A plant I want to get and do not have yet",
+                PlantKind.Wanted or PlantKind.Candidate => "A plant I want to get and do not have yet",
                 PlantKind.SeedPacket => "A seed packet I have not sown yet",
                 _ => "A plant I have"
             }, names),
-            (plant.Kind == PlantKind.Wanted ? "Where it would live" : "Where it lives", plant.Location),
+            (plant.Kind is PlantKind.Wanted or PlantKind.Candidate ? "Where it would live" : "Where it lives", plant.Location),
             ("What I know about it", plant.Description),
             ("My notes on it", plant.Notes),
             ("What it is", profile?.Summary),

@@ -45,6 +45,7 @@ import type {
   PlantEdit,
   PlantHealthDraft,
   PlantPhotoDraft,
+  PlantSearch,
   PlantSowingStep,
   PlantTreatmentStep,
   PriceRefreshResult,
@@ -443,6 +444,10 @@ export const updatePlant = async (id: string, edit: PlantEdit) =>
     })
   ).plant;
 
+/** Only starts it: the plant's own page picks the wait up. */
+export const startPlantLookup = (id: string) =>
+  request<{ job: AiJob }>(`/plants/${id}/research`, { method: 'POST', body: '{}' });
+
 /** "What am I missing?" The answers are corrected with correctNeed and fulfilNeed. */
 export const askPlantNeeds = async (id: string) => (await ask<{ plant: Plant }>(`/plants/${id}/needs`)).plant;
 
@@ -526,6 +531,26 @@ export const checkInPlant = async (id: string, note: string | null) =>
       body: JSON.stringify({ note }),
     })
   ).plant;
+
+// ── Plant finder ─────────────────────────────────────────────────────────────
+
+export const getPlantSearches = async () =>
+  (await request<{ searches: PlantSearch[] }>('/plant-searches')).searches;
+
+/** Also starts looking. useRunningJob finds that by the search. */
+export const createPlantSearch = async (query: string) =>
+  (await request<{ search: PlantSearch }>('/plant-searches', { method: 'POST', body: JSON.stringify({ query }) })).search;
+
+/** For a search that failed. */
+export const answerPlantSearch = async (id: string) =>
+  (await ask<{ search: PlantSearch }>(`/plant-searches/${id}/answer`)).search;
+
+export const deletePlantSearch = (id: string) =>
+  request<{ success: boolean }>(`/plant-searches/${id}`, { method: 'DELETE' });
+
+/** The closer look: the lookup, and what it takes to keep one. */
+export const checkPlantCandidate = async (plantId: string) =>
+  (await ask<{ plant: Plant }>(`/plant-searches/plants/${plantId}/check`)).plant;
 
 export const deletePlant = (id: string) =>
   request<{ success: boolean; deletedRecurrenceCount: number; deletedTaskCount: number }>(`/plants/${id}`, {

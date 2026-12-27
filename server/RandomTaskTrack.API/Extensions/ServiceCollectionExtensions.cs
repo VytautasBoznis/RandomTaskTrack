@@ -101,6 +101,7 @@ public static class ServiceCollectionExtensions
         services.Configure<DatabaseOptions>(config.GetSection(AppSettingKeys.DatabaseSection));
         services.Configure<AiOptions>(config.GetSection(AppSettingKeys.AiSection));
         services.Configure<RecipeOptions>(config.GetSection(AppSettingKeys.RecipesSection));
+        services.Configure<PlantDatabaseOptions>(config.GetSection(AppSettingKeys.PlantDatabasesSection));
         services.Configure<FinanceOptions>(config.GetSection(AppSettingKeys.FinanceSection));
         services.Configure<SchedulerOptions>(config.GetSection(AppSettingKeys.SchedulerSection));
 
@@ -155,6 +156,10 @@ public static class ServiceCollectionExtensions
         // Somebody is standing at a pot waiting for this one.
         services.AddHttpClient(nameof(GbifSpecies), client => client.Timeout = TimeSpan.FromSeconds(5));
         services.AddSingleton<GbifSpecies>();
+
+        // Part of a job, so these may take longer.
+        services.AddHttpClient(nameof(PlantDatabases), client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<PlantDatabases>();
 
         // Same bargain: no key means the draft fails with a clear message and
         // the goal, the steps and the credentials all still work.
@@ -388,6 +393,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidator<CheckInPlantRequest>, CheckInPlantRequestValidator>();
         services.AddSingleton<IValidator<FindPlantsRequest>, FindPlantsRequestValidator>();
         services.AddSingleton<IValidator<AskPlantNeedsRequest>, AskPlantNeedsRequestValidator>();
+        services.AddSingleton<IValidator<GetPlantSearchesRequest>, GetPlantSearchesRequestValidator>();
+        services.AddSingleton<IValidator<CreatePlantSearchRequest>, CreatePlantSearchRequestValidator>();
+        services.AddSingleton<IValidator<AnswerPlantSearchRequest>, AnswerPlantSearchRequestValidator>();
+        services.AddSingleton<IValidator<CheckPlantCandidateRequest>, CheckPlantCandidateRequestValidator>();
+        services.AddSingleton<IValidator<DeletePlantSearchRequest>, DeletePlantSearchRequestValidator>();
 
         // Gear
         services.AddSingleton<IValidator<GetGearRequest>, GetGearRequestValidator>();
@@ -538,6 +548,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CheckInPlantOperation>();
         services.AddScoped<FindPlantsOperation>();
         services.AddScoped<AskPlantNeedsOperation>();
+        services.AddScoped<GetPlantSearchesOperation>();
+        services.AddScoped<CreatePlantSearchOperation>();
+        services.AddScoped<AnswerPlantSearchOperation>();
+        services.AddScoped<CheckPlantCandidateOperation>();
+        services.AddScoped<DeletePlantSearchOperation>();
 
         // Gear
         services.AddScoped<GetGearOperation>();

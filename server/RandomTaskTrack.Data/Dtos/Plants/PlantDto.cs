@@ -62,6 +62,9 @@ public class PlantDto
     public DateTime? NeedsAskedAt { get; set; }
     public string? NeedsModel { get; set; }
 
+    /// <summary>Null unless the finder came up with it.</summary>
+    public PlantSuggestion? Suggestion { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

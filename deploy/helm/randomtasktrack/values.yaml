@@ -57,12 +57,15 @@ postgres:
 # dbPassword and jwtSecretKey have no default on purpose — `helm install` fails
 # rather than deploying a known password, the same way compose fails on an
 # unset ${DB_PASSWORD}. Leave aiApiKey empty to run without chat, and
-# recipeApiKey empty to run without the recipes tab.
+# recipeApiKey empty to run without the recipes tab. The plant finder leaves out
+# Perenual and Open Plantbook while they have no key.
 secrets:
   dbPassword: ""
   jwtSecretKey: ""
   aiApiKey: ""
   recipeApiKey: ""
+  perenualKey: ""
+  plantbookKey: ""
 
 jwt:
   issuer: RandomTaskTrack

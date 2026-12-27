@@ -16,6 +16,9 @@ public interface IPlantResearcher
 {
     Task<PlantResearchResult> ResearchAsync(PlantResearchQuestion question, CancellationToken cancellationToken);
 
+    /// <summary>"Low light, safe for cats, trailing": which plants would that be?</summary>
+    Task<PlantSearchResult> SuggestAsync(PlantSearchQuestion question, CancellationToken cancellationToken);
+
     /// <summary>
     /// Reads a progress photo: what stage it shows, and anything visibly wrong.
     /// </summary>

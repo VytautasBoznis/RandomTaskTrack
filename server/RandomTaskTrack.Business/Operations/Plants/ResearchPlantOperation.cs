@@ -10,6 +10,7 @@ using RandomTaskTrack.Data.Response.Plants;
 using RandomTaskTrack.Interfaces.Base;
 using RandomTaskTrack.Interfaces.Plants;
 using RandomTaskTrack.Interfaces.Repositories.Plants;
+using RandomTaskTrack.Interfaces.Repositories.Settings;
 
 namespace RandomTaskTrack.Business.Operations.Plants;
 
@@ -20,6 +21,7 @@ namespace RandomTaskTrack.Business.Operations.Plants;
 public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, ResearchPlantResponse>
 {
     private readonly IPlantsRepository _plantsRepository;
+    private readonly ISettingsRepository _settingsRepository;
     private readonly IPlantResearcher _researcher;
 
     public ResearchPlantOperation(
@@ -28,9 +30,11 @@ public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, Resear
         IUnitOfWorkFactory unitOfWorkFactory,
         OperationFactory operationFactory,
         IPlantsRepository plantsRepository,
+        ISettingsRepository settingsRepository,
         IPlantResearcher researcher) : base(logger, unitOfWorkFactory, operationFactory, validator)
     {
         _plantsRepository = plantsRepository;
+        _settingsRepository = settingsRepository;
         _researcher = researcher;
     }
 
@@ -61,6 +65,8 @@ public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, Resear
             ? await _plantsRepository.GetLatestPhotoAsync(plant.Id, unitOfWork)
             : null;
 
+        PlantFacts? facts = PlantMapper.SuggestionOf(plant)?.Facts;
+
         PlantResearchResult research = await _researcher.ResearchAsync(
             new PlantResearchQuestion
             {
@@ -72,9 +78,13 @@ public class ResearchPlantOperation : BaseOperation<ResearchPlantRequest, Resear
                 LatinName = plant.ResearchedAt is null ? plant.LatinName : null,
                 Description = plant.Description,
                 Kind = plant.Kind,
+                Country = (await _settingsRepository.GetAsync(unitOfWork)).Country,
+                Facts = facts,
                 Image = photo is null ? null : PlantMapper.ToAiImage(photo)
             },
             CancellationToken.None);
+
+        PlantSafety.Compare(research.Profile.Warnings, facts);
 
         plant.Profile = PlantMapper.Serialize(research.Profile);
         plant.ResearchedAt = DateTime.UtcNow;

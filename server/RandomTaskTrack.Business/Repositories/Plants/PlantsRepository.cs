@@ -15,7 +15,9 @@ public class PlantsRepository : IPlantsRepository
     private const string SelectColumns = @"
         id, kind, name, location, species, latin_name, acquired_on, checkins_from, notes, description,
         profile::text AS profile, researched_at, research_model, needs_summary, needs_asked_at,
-        needs_model, created_at, updated_at";
+        needs_model, search_id, suggestion::text AS suggestion, created_at, updated_at";
+
+    private const string SearchColumns = "id, query, asked_at, model, created_at";
 
     /// <summary>Everything but the bytes. See PlantPhotoDto for why.</summary>
     private const string SelectPhotoMeta = @"
@@ -42,8 +44,10 @@ public class PlantsRepository : IPlantsRepository
         var rows = await unitOfWork.Connection.QueryAsync<Plant>(
             $@"SELECT {SelectColumns}
                FROM tracker.plant_plants
+               WHERE kind <> @candidate
                ORDER BY lower(name)",
-            transaction: unitOfWork.Transaction);
+            new { candidate = (int)PlantKind.Candidate },
+            unitOfWork.Transaction);
 
         return rows.ToList();
     }
@@ -61,10 +65,10 @@ public class PlantsRepository : IPlantsRepository
         await unitOfWork.Connection.ExecuteAsync(
             @"INSERT INTO tracker.plant_plants
                   (id, kind, name, location, species, latin_name, acquired_on, checkins_from, notes,
-                   description, profile, researched_at, research_model)
+                   description, profile, researched_at, research_model, search_id, suggestion)
               VALUES
                   (@Id, @Kind, @Name, @Location, @Species, @LatinName, @AcquiredOn, @CheckinsFrom, @Notes,
-                   @Description, @Profile::jsonb, @ResearchedAt, @ResearchModel)",
+                   @Description, @Profile::jsonb, @ResearchedAt, @ResearchModel, @SearchId, @Suggestion::jsonb)",
             plant,
             unitOfWork.Transaction);
     }
@@ -111,6 +115,69 @@ public class PlantsRepository : IPlantsRepository
     {
         int affected = await unitOfWork.Connection.ExecuteAsync(
             "DELETE FROM tracker.plant_plants WHERE id = @id",
+            new { id },
+            unitOfWork.Transaction);
+
+        return affected > 0;
+    }
+
+    public async Task<List<PlantSearch>> GetSearchesAsync(IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<PlantSearch>(
+            $"SELECT {SearchColumns} FROM tracker.plant_searches ORDER BY created_at DESC",
+            transaction: unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task<PlantSearch?> GetSearchAsync(Guid id, IUnitOfWork unitOfWork)
+    {
+        return await unitOfWork.Connection.QueryFirstOrDefaultAsync<PlantSearch>(
+            $"SELECT {SearchColumns} FROM tracker.plant_searches WHERE id = @id",
+            new { id },
+            unitOfWork.Transaction);
+    }
+
+    public async Task<List<Plant>> GetFoundAsync(Guid[] searchIds, IUnitOfWork unitOfWork)
+    {
+        var rows = await unitOfWork.Connection.QueryAsync<Plant>(
+            $@"SELECT {SelectColumns}
+               FROM tracker.plant_plants
+               WHERE search_id = ANY(@searchIds)
+               ORDER BY (suggestion ->> 'position')::int",
+            new { searchIds },
+            unitOfWork.Transaction);
+
+        return rows.ToList();
+    }
+
+    public async Task CreateSearchAsync(PlantSearch search, IUnitOfWork unitOfWork)
+    {
+        await unitOfWork.Connection.ExecuteAsync(
+            "INSERT INTO tracker.plant_searches (id, query) VALUES (@Id, @Query)",
+            search,
+            unitOfWork.Transaction);
+    }
+
+    public async Task<bool> MarkSearchAnsweredAsync(Guid id, string model, IUnitOfWork unitOfWork)
+    {
+        int affected = await unitOfWork.Connection.ExecuteAsync(
+            "UPDATE tracker.plant_searches SET asked_at = now(), model = @model WHERE id = @id",
+            new { id, model },
+            unitOfWork.Transaction);
+
+        return affected > 0;
+    }
+
+    public async Task<bool> DeleteSearchAsync(Guid id, IUnitOfWork unitOfWork)
+    {
+        await unitOfWork.Connection.ExecuteAsync(
+            "DELETE FROM tracker.plant_plants WHERE search_id = @id AND kind = @candidate",
+            new { id, candidate = (int)PlantKind.Candidate },
+            unitOfWork.Transaction);
+
+        int affected = await unitOfWork.Connection.ExecuteAsync(
+            "DELETE FROM tracker.plant_searches WHERE id = @id",
             new { id },
             unitOfWork.Transaction);
 
